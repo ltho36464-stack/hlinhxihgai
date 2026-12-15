@@ -205,7 +205,7 @@ document.getElementById('userLabel').textContent = '👤 ' + (sessionStorage.get
   <div id="hthoKeyCard">
     <h2>🔐 KEY TOOL</h2>
 
-    <!-- Khung thông báo cấp key nằm ngay trong bảng KEY -->
+    <!-- Khung thông báo cấp key -->
     <div id="assignedKeyBox">
       🎁 BẠN ĐÃ ĐƯỢC CẤP KEY!<br>
       <span style="font-size:0.95rem;">(Nhấn vào đây để xem KEY của bạn)</span>
@@ -898,6 +898,7 @@ document.getElementById('userLabel').textContent = '👤 ' + (sessionStorage.get
     return id;
   }
   function setMessage(text, ok){ msg.textContent = text || ''; msg.style.color = ok ? '#00e5ff' : '#ff3b3b'; }
+
   async function validate(key, silent){
     key = String(key || '').trim().toUpperCase();
     if (!key) { if(!silent) setMessage('Vui lòng nhập KEY.'); return false; }
@@ -913,25 +914,45 @@ document.getElementById('userLabel').textContent = '👤 ' + (sessionStorage.get
       if (!r.ok) throw new Error(data && (data.message || data.error) || ('HTTP '+r.status));
       const row = Array.isArray(data) ? data[0] : data;
       if (!row || row.ok !== true) { if(!silent) setMessage(row && row.message ? row.message : 'KEY không hợp lệ.'); return false; }
-      currentKey = key; localStorage.setItem(KEY_STORAGE,key);
+      currentKey = key;
+      // LƯU KEY VÀO THIẾT BỊ (localStorage) ĐỂ LẦN SAU KHÔNG CẦN NHẬP LẠI
+      localStorage.setItem(KEY_STORAGE, key);
       gate.style.display='none'; document.body.classList.remove('hthoLocked');
-      if(!silent) setMessage('KEY hợp lệ.', true); return true;
+      if(!silent) setMessage('KEY hợp lệ.', true);
+      return true;
     } catch(e) {
-      if(!silent) setMessage('Không kết nối được máy chủ KEY. Thử lại.'); return false;
+      if(!silent) setMessage('Không kết nối được máy chủ KEY. Thử lại.');
+      return false;
     } finally { btn.disabled = false; }
   }
+
   function lock(reason){
     gate.style.display='flex'; document.body.classList.add('hthoLocked');
-    setMessage(reason || 'KEY không còn hợp lệ.'); input.value=''; currentKey='';
-    localStorage.removeItem(KEY_STORAGE); input.focus();
+    setMessage(reason || 'KEY không còn hợp lệ.');
+    // XÓA KEY ĐÃ LƯU KHI BỊ KHÓA/THU HỒI/HẾT HẠN
+    input.value=''; currentKey=''; localStorage.removeItem(KEY_STORAGE); input.focus();
   }
+
   btn.addEventListener('click', function(){ validate(input.value,false); });
   input.addEventListener('keydown', function(e){ if(e.key==='Enter') validate(input.value,false); });
+
+  // ============================================================
+  // TỰ ĐỘNG KIỂM TRA KEY ĐÃ LƯU KHI MỞ LẠI TOOL
+  // ============================================================
   const saved = localStorage.getItem(KEY_STORAGE);
-  if(saved) input.value=saved;
+  if(saved) input.value = saved;
   validate(saved || '', true).then(ok=>{
-    if(!ok) { gate.style.display='flex'; document.body.classList.add('hthoLocked'); if(!saved) setMessage('Nhập KEY để tiếp tục.'); input.focus(); }
-    else { checkTimer=setInterval(async()=>{ const good=await validate(currentKey,true); if(!good) lock('KEY đã hết hạn, bị khóa hoặc không còn tồn tại.'); },60000); }
+    if(!ok) {
+      gate.style.display='flex'; document.body.classList.add('hthoLocked');
+      if(!saved) setMessage('Nhập KEY để tiếp tục.');
+      input.focus();
+    } else {
+      // Kiểm tra định kỳ mỗi 60s. Nếu bị thu hồi/hết hạn -> khóa ngay
+      checkTimer=setInterval(async()=>{
+        const good = await validate(currentKey, true);
+        if(!good) lock('KEY đã hết hạn hoặc bị thu hồi.');
+      }, 60000);
+    }
   });
 
   // ============================================================
@@ -942,6 +963,9 @@ document.getElementById('userLabel').textContent = '👤 ' + (sessionStorage.get
   async function checkAssignedKey() {
     const username = sessionStorage.getItem('htho_current_user');
     if (!username) return;
+
+    // Nếu đã có key hợp lệ trong máy thì bỏ qua
+    if (gate.style.display === 'none') return;
 
     try {
       const res = await fetch(`${SUPABASE_URL}/rest/v1/app_users?username=eq.${encodeURIComponent(username)}&select=active_key,key_duration_text`, {
@@ -977,6 +1001,8 @@ document.getElementById('userLabel').textContent = '👤 ' + (sessionStorage.get
               const ok = await validate(key, false);
               if (ok) {
                 detail.style.display = 'none';
+                // Lưu key vào máy để lần sau không cần nhập lại
+                localStorage.setItem(KEY_STORAGE, key);
               } else {
                 detail.innerHTML = '❌ KEY KHÔNG HỢP LỆ HOẶC ĐÃ HẾT HẠN';
               }
