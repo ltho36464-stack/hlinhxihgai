@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ĐĂNG NHẬP - BACCARAT TOOL</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { background: #0b0f14; color: #fff; font-family: 'VT323', monospace; display: flex; align-items: center; justify-content: center; height: 100vh; }
+    .box { background: #1a2332; border: 3px solid #4169e1; padding: 30px 24px; width: 340px; box-shadow: 8px 8px 0 #1e3a8a; }
+    h2 { color: #00e5ff; margin-bottom: 20px; text-transform: uppercase; font-size: 1.8rem; border-bottom: 2px dashed #4169e1; padding-bottom: 10px; }
+    input { width: 100%; padding: 12px; margin-bottom: 12px; background: #0b0f14; border: 2px solid #4169e1; color: #00e5ff; font-size: 1.2rem; font-family: 'VT323', monospace; outline: none; }
+    input:focus { border-color: #00e5ff; }
+    button { width: 100%; padding: 14px; background: #4169e1; border: 2px solid #1e3a8a; color: #fff; font-weight: 700; font-size: 1.3rem; font-family: 'VT323', monospace; cursor: pointer; box-shadow: 4px 4px 0 #1e3a8a; text-transform: uppercase; }
+    button:active { transform: translate(3px, 3px); box-shadow: 1px 1px 0 #1e3a8a; }
+    .msg { color: #ff3b3b; margin-top: 12px; font-size: 1.1rem; text-align: center; min-height: 24px; }
+    .ok { color: #4ade80; }
+    .link { display: block; text-align: center; margin-top: 14px; color: #8ea7ff; font-size: 1rem; }
+  </style>
+</head>
+<body>
+<div class="box">
+  <h2>🔐 ĐĂNG NHẬP</h2>
+  <input id="username" placeholder="Tên đăng nhập" autocomplete="off" />
+  <input id="password" type="password" placeholder="Mật khẩu" />
+  <button onclick="doLogin()">VÀO TOOL</button>
+  <div id="msg" class="msg"></div>
+  <a class="link" href="register.html">Chưa có tài khoản? Đăng ký ngay →</a>
+</div>
+
+<script>
+const SUPABASE_URL = 'https://cvcpbugxgwkmeecuhlpm.supabase.co';
+const SUPABASE_ANON_KEY = 'sb_publishable_RI9sSKanmg0zXVDNJMsGzQ_XYmR78H4';
+
+async function hashPassword(pass) {
+  const buf = new TextEncoder().encode(pass);
+  const hash = await crypto.subtle.digest('SHA-256', buf);
+  return Array.from(new Uint8Array(hash)).map(b => b.toString(16).padStart(2, '0')).join('');
+}
+
+async function doLogin() {
+  const username = document.getElementById('username').value.trim();
+  const pass = document.getElementById('password').value;
+  const msg = document.getElementById('msg');
+
+  if (!username || !pass) { msg.textContent = 'Nhập đủ tên và mật khẩu!'; return; }
+  msg.textContent = 'Đang kiểm tra...';
+  msg.className = 'msg';
+
+  try {
+    const passHash = await hashPassword(pass);
+    const res = await fetch(`${SUPABASE_URL}/rest/v1/app_users?username=eq.${encodeURIComponent(username)}&select=*`, {
+      headers: { 'apikey': SUPABASE_ANON_KEY, 'Authorization': 'Bearer ' + SUPABASE_ANON_KEY }
+    });
+    const users = await res.json();
+    if (users.length === 0) { msg.textContent = 'Tài khoản không tồn tại!'; return; }
+
+    const user = users[0];
+    if (user.password_hash !== passHash) { msg.textContent = 'Sai mật khẩu!'; return; }
+
+    let deviceId = localStorage.getItem('htho_fly88_device_id_v1');
+    if (!deviceId) {
+      deviceId = (crypto && crypto.randomUUID) ? crypto.randomUUID() : ('dev-' + Date.now() + '-' + Math.random().toString(36).slice(2));
+      localStorage.setItem('htho_fly88_device_id_v1', deviceId);
+    }
+
+    await fetch(`${SUPABASE_URL}/rest/v1/app_users?username=eq.${encodeURIComponent(username)}`, {
+      method: 'PATCH',
+      headers: {
+        'Content-Type': 'application/json',
+        'apikey': SUPABASE_ANON_KEY,
+        'Authorization': 'Bearer ' + SUPABASE_ANON_KEY
+      },
+      body: JSON.stringify({ device_id: deviceId, last_login: new Date().toISOString() })
+    });
+
+    localStorage.setItem('htho_current_user', username);
+    msg.textContent = '✅ Đăng nhập thành công!';
+    msg.className = 'msg ok';
+    setTimeout(() => window.location.href = 'index.html', 600);
+  } catch (e) {
+    msg.textContent = 'Lỗi: ' + e.message;
+  }
+}
+
+document.getElementById('password').addEventListener('keydown', e => { if (e.key === 'Enter') doLogin(); });
+</script>
+</body>
+</html>
