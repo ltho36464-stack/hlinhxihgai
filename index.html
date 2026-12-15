@@ -1,4 +1,11 @@
 <!DOCTYPE html>
+<!--
+    ============================================================
+    lehuuthoo BACCARAT - Cong cu du doan Baccarat (Banker/Player)
+    Ban quyen: TELE @hlinh0
+    Thuat toan: Multi-Pattern Detection Engine (MPDE) v3
+    ============================================================
+-->
 <html lang="vi">
 <head>
     <meta charset="UTF-8">
@@ -7,134 +14,175 @@
     <style>
         @property --led-angle { syntax: '<angle>'; initial-value: 0deg; inherits: false; }
         @keyframes ledRunBorder { 0% { --led-angle: 0deg; } 100% { --led-angle: 360deg; } }
-        @keyframes fireFlicker { 0%,100%{opacity:.9;transform:scale(1)} 50%{opacity:.85;transform:scale(.95)} }
-        @keyframes fireRotate { 0%{transform:rotate(0)} 100%{transform:rotate(360deg)} }
-        @keyframes rainFall { 0%{transform:translateY(-20px);opacity:1} 100%{transform:translateY(100px);opacity:0} }
-        @keyframes spinSlow { 0%{transform:rotate(0)} 100%{transform:rotate(360deg)} }
-        @keyframes bubblePulse { 0%,100%{opacity:.75} 50%{opacity:1} }
-        @keyframes cardIn { from{opacity:0;transform:scale(.94)} to{opacity:1;transform:scale(1)} }
+        @keyframes fireFlicker { 0% { opacity: 0.9; transform: scale(1) rotate(0deg); } 25% { opacity: 1; transform: scale(1.05) rotate(2deg); } 50% { opacity: 0.85; transform: scale(0.95) rotate(-2deg); } 75% { opacity: 1; transform: scale(1.02) rotate(1deg); } 100% { opacity: 0.9; transform: scale(1) rotate(0deg); } }
+        @keyframes fireRotate { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+        @keyframes rainFall { 0% { transform: translateY(-20px); opacity: 1; } 100% { transform: translateY(100px); opacity: 0; } }
+        @keyframes spinSlow { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+        @keyframes shakeAndShrink { 0% { transform: scale(1) rotate(0deg); } 20% { transform: scale(0.9) rotate(-4deg); } 40% { transform: scale(0.9) rotate(4deg); } 60% { transform: scale(0.9) rotate(-4deg); } 80% { transform: scale(0.9) rotate(4deg); } 100% { transform: scale(1) rotate(0deg); } }
+        @keyframes burnUp { 0% { transform: translateY(100%) scale(1); opacity: 0; } 20% { opacity: 0.8; } 80% { opacity: 0.6; } 100% { transform: translateY(-100%) scale(2); opacity: 0; } }
 
         * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-tap-highlight-color: transparent; }
-        html, body { width: 100%; height: 100%; font-family: 'VT323', monospace; background: #0b0f14; overflow: hidden; }
-        body.light-theme { background: #f0f4f8; }
+        html, body { width: 100%; height: 100%; font-family: 'VT323', monospace; background: #0b0f14; overflow: hidden; transition: background 0.3s; }
 
-        .theme-toggle-btn { position: fixed; top: 12px; right: 12px; width: 40px; height: 40px; background: rgba(255,255,255,0.1); border: 2px solid rgba(255,255,255,0.2); color: #fff; font-size: 1.2rem; display: flex; align-items: center; justify-content: center; cursor: pointer; z-index: 99999; }
+        body.light-theme { background: #f0f4f8; }
+        .theme-toggle-btn { position: fixed; top: 12px; right: 12px; width: 40px; height: 40px; background: rgba(255,255,255,0.1); border: 2px solid rgba(255,255,255,0.2); color: #fff; font-size: 1.2rem; display: flex; align-items: center; justify-content: center; cursor: pointer; z-index: 99999; transition: all 0.3s; }
+        .theme-toggle-btn:active { transform: scale(0.9); }
         body.light-theme .theme-toggle-btn { background: rgba(0,0,0,0.1); border-color: rgba(0,0,0,0.2); color: #333; }
 
         #userLabel { position: fixed; top: 4px; left: 4px; z-index: 999999; color: #ffb44d; font-family: 'VT323', monospace; font-size: 14px; background: rgba(0,0,0,0.7); padding: 4px 10px; border: 1px solid #ffb44d; pointer-events: none; }
-
         #logoutBtn { position: fixed; top: 4px; left: 110px; z-index: 999999; background: #ff3b3b; color: #fff; border: 1px solid #7f1d1d; font-family: 'VT323', monospace; font-size: 13px; padding: 4px 8px; cursor: pointer; }
 
-        .table-list-screen { position: fixed; inset: 0; z-index: 10000; background: #0b0f14; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 10px; }
+        .table-list-screen { position: fixed; inset: 0; z-index: 10000; background: #0b0f14; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 10px; transition: background 0.3s; }
         body.light-theme .table-list-screen { background: #f0f4f8; }
-        .tls-inner { width: 100%; max-width: 440px; height: 94vh; background: #0b0f14; border: 3px solid #4169e1; display: flex; flex-direction: column; overflow: hidden; box-shadow: 8px 8px 0 #1e3a8a; }
-        body.light-theme .tls-inner { background: #fff; border-color: #0f172a; box-shadow: 8px 8px 0 #cbd5e1; }
-        .tls-header { padding: 14px 12px 10px; text-align: center; border-bottom: 2px dashed rgba(255,255,255,0.1); }
-        .tls-header h2 { font-size: 1.8rem; color: #00e5ff; margin-bottom: 4px; text-transform: uppercase; }
+        .tls-inner { width: 100%; max-width: 440px; height: 94vh; max-height: 94vh; background: #0b0f14; border: 3px solid #4169e1; border-radius: 0; display: flex; flex-direction: column; overflow: hidden; box-shadow: 8px 8px 0px #1e3a8a; transition: all 0.3s; }
+        body.light-theme .tls-inner { background: #ffffff; border-color: #0f172a; box-shadow: 8px 8px 0px #cbd5e1; }
+        .tls-header { padding: 14px 12px 10px; text-align: center; flex-shrink: 0; border-bottom: 2px dashed rgba(255,255,255,0.1); transition: border-color 0.3s; }
+        body.light-theme .tls-header { border-bottom-color: rgba(0,0,0,0.1); }
+        .tls-header h2 { font-size: 1.8rem; font-weight: 700; letter-spacing: 1.4px; color: #00e5ff; text-shadow: 0 0 10px rgba(0,229,255,0.5); margin-bottom: 4px; text-transform: uppercase; }
         .tls-header p { font-size: 1rem; color: rgba(255,255,255,0.5); }
-        .tls-scroll { flex: 1; overflow-y: auto; padding: 10px 12px 14px; }
-        .table-card { background: #1a2332; border: 2px solid #4169e1; padding: 10px 12px; margin-bottom: 10px; cursor: pointer; box-shadow: 4px 4px 0 #1e3a8a; }
-        body.light-theme .table-card { background: #fff; border-color: #0f172a; box-shadow: 4px 4px 0 #cbd5e1; }
-        .table-card:active { transform: translate(4px,4px); box-shadow: none; }
+        body.light-theme .tls-header p { color: rgba(0,0,0,0.5); }
+        .tls-scroll { flex: 1; overflow-y: auto; padding: 10px 12px 14px; -webkit-overflow-scrolling: touch; }
+        .table-card { background: #1a2332; border: 2px solid #4169e1; border-radius: 0; padding: 10px 12px; margin-bottom: 10px; cursor: pointer; box-shadow: 4px 4px 0px #1e3a8a; transition: all 0.1s; }
+        body.light-theme .table-card { background: #ffffff; border-color: #0f172a; box-shadow: 4px 4px 0px #cbd5e1; }
+        .table-card:active { transform: translate(4px, 4px); box-shadow: 0px 0px 0px transparent; }
         .table-card-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
-        .table-card-name { font-size: 1.2rem; color: #00e5ff; }
+        .table-card-name { font-size: 1.2rem; font-weight: 700; color: #00e5ff; letter-spacing: 0.3px; }
         .table-card-stats { font-size: 1rem; color: rgba(255,255,255,0.6); font-weight: 700; }
+        body.light-theme .table-card-stats { color: rgba(0,0,0,0.6); }
         .mini-road { display: flex; flex-wrap: wrap; gap: 4px; max-height: 60px; overflow: hidden; }
-        .mini-dot { width: 24px; height: 24px; display: flex; align-items: center; justify-content: center; font-size: 1rem; font-weight: 700; border: 2px solid transparent; }
+        .mini-dot { width: 24px; height: 24px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 1rem; font-weight: 700; border: 2px solid transparent; }
         .mini-dot.banker { border-color: #ff3b3b; color: #ff6b6b; background: rgba(255,59,59,0.1); }
         .mini-dot.player { border-color: #3bb4ff; color: #6bb8ff; background: rgba(59,180,255,0.1); }
         .mini-dot.tie { border-color: #ffb44d; color: #ffb44d; background: rgba(255,180,77,0.1); }
         .table-card-empty { font-size: 1rem; color: rgba(255,255,255,0.3); }
         .tls-empty-msg { text-align: center; color: rgba(255,255,255,0.4); font-size: 1.2rem; padding: 30px 0; }
+        body.light-theme .tls-empty-msg { color: rgba(0,0,0,0.4); }
 
-        .fab { position: fixed; top: 18px; right: 60px; width: 50px; height: 50px; display: none; flex-direction: column; align-items: center; justify-content: center; background: #0b0f14; border: 2px solid #ff8a00; color: #ff8a00; cursor: grab; z-index: 9999; touch-action: none; }
+        @keyframes bubblePulse { 0%, 100% { opacity: 0.75; } 50% { opacity: 1; } }
+        .fab { position: fixed; top: 18px; right: 60px; width: 50px; height: 50px; display: none; flex-direction: column; align-items: center; justify-content: center; background: #0b0f14; border: 2px solid #ff8a00; color: #ff8a00; cursor: grab; z-index: 9999; touch-action: none; box-shadow: 0 0 10px rgba(255,138,0,0.4); }
         .fab.show { display: flex; }
-        .fab.banker { border-color: #ff3b3b; color: #ff3b3b; }
-        .fab.player { border-color: #3bb4ff; color: #3bb4ff; }
-        .fab-pct { font-size: 1.2rem; font-weight: 700; }
-        .fab-label { font-size: 0.8rem; font-weight: 700; }
+        .fab:active { transform: scale(0.9); cursor: grabbing; }
+        .fab.banker { border-color: #ff3b3b; color: #ff3b3b; box-shadow: 0 0 10px rgba(255,59,59,0.5); }
+        .fab.player { border-color: #3bb4ff; color: #3bb4ff; box-shadow: 0 0 10px rgba(59,180,255,0.5); }
+        .fab-pct { font-size: 1.2rem; font-weight: 700; line-height: 1; }
+        .fab-label { font-size: 0.8rem; font-weight: 700; letter-spacing: 0.3px; margin-top: 1px; }
 
-        .predict-screen-wrap { display: none; position: fixed; inset: 0; z-index: 9998; padding: 2px; background: #0b0f14; border: 2px solid #4169e1; }
-        .predict-screen-wrap.show { display: block; }
-        .predict-screen { width: 100%; height: 100%; overflow-y: auto; display: flex; flex-direction: column; padding-bottom: 10px; background: #0b0f14; }
-        .ps-title-row { display: flex; align-items: center; justify-content: space-between; padding: 10px 12px; background: #1a2332; border-bottom: 2px solid #4169e1; }
-        .ps-title { font-size: 1.3rem; color: #00e5ff; }
-        .ps-status-line { font-size: 1rem; color: rgba(255,255,255,0.6); }
-        .ps-title-actions { display: flex; gap: 6px; }
-        .ps-change-table-btn, .ps-close-btn { background: #0b0f14; border: 2px solid #4169e1; color: #00e5ff; padding: 4px 8px; font-weight: 700; cursor: pointer; }
-        .ps-close-btn { background: #ff3b3b; border-color: #b91c1c; color: #fff; width: 30px; height: 30px; }
-        .ps-body { padding: 20px 12px 0; flex: 1; display: flex; flex-direction: column; align-items: center; }
+        @keyframes chatPop { 0% { opacity: 0; transform: scale(0.85); } 100% { opacity: 1; transform: scale(1); } }
+        .predict-bubble { position: fixed; z-index: 9998; max-width: 200px; padding: 8px 12px; border-radius: 0; font-size: 1.1rem; font-weight: 700; color: #fff; box-shadow: 4px 4px 0px rgba(0,0,0,0.5); display: none; align-items: center; gap: 6px; animation: chatPop 0.18s ease; pointer-events: none; }
+        .predict-bubble.show { display: flex; }
+        .predict-bubble.banker { background: #ff3b3b; }
+        .predict-bubble.player { background: #3bb4ff; }
+        .predict-bubble-dot { width: 7px; height: 7px; background: #fff; flex-shrink: 0; animation: bubblePulse 0.8s ease-in-out infinite; }
 
-        .hero-predict { background: #1a2332; border: 3px solid #4169e1; padding: 30px 20px; margin-bottom: 20px; display: flex; flex-direction: column; align-items: center; justify-content: center; width: 100%; max-width: 320px; box-shadow: 6px 6px 0 #1e3a8a; }
-        .hero-dot-container { position: relative; width: 200px; height: 200px; display: flex; align-items: center; justify-content: center; }
-        .hero-dot-inner { position: relative; width: 160px; height: 160px; border-radius: 50%; background: #0b0f14; z-index: 2; display: flex; align-items: center; justify-content: center; border: 2px solid rgba(255,255,255,0.1); }
-        .spin-letter { font-size: 6rem; font-weight: 700; color: #fff; animation: spinSlow 8s linear infinite; }
-        .spin-letter.banker { color: #ff5c5c; text-shadow: 0 0 20px #ff0000; }
-        .spin-letter.player { color: #5ec4ff; text-shadow: 0 0 20px #0055ff; }
-        .status-pattern { font-size: 1.3rem; color: #00e5ff; text-align: center; margin-top: 12px; }
-        .status-conf { font-size: 1rem; color: rgba(255,255,255,0.6); text-align: center; }
+        @keyframes cardIn { from { opacity: 0; transform: scale(0.94); } to { opacity: 1; transform: scale(1); } }
+        .predict-screen-wrap { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; z-index: 9998; padding: 2px; background: #0b0f14; border: 2px solid #4169e1; transition: background 0.3s; }
+        .predict-screen-wrap.show { display: block; animation: cardIn 0.16s ease; }
+        .predict-screen { width: 100%; height: 100%; overflow-y: auto; display: flex; flex-direction: column; padding: 0 0 10px; background: #0b0f14; border-radius: 0; transition: background 0.3s; }
+        body.light-theme .predict-screen-wrap { background: #0f172a; border-color: #0f172a;}
+        body.light-theme .predict-screen { background: #f0f4f8; }
+        .predict-screen::-webkit-scrollbar { width: 4px; }
+        .predict-screen::-webkit-scrollbar-thumb { background: rgba(255,138,0,0.6); border-radius: 0; }
 
-        .wl-row { display: flex; gap: 8px; margin-bottom: 20px; width: 100%; max-width: 320px; }
-        .wl-item { flex: 1; padding: 10px 0; text-align: center; border: 2px solid transparent; font-weight: 700; position: relative; overflow: hidden; }
-        .wl-item b { font-size: 1.5rem; display: block; }
-        .wl-win { color: #ffb44d; background: #1a2332; border-color: #ff8a00; box-shadow: 4px 4px 0 #b45309; }
-        .wl-lose { color: #a0a0a0; background: #1a2332; border-color: #6b7280; box-shadow: 4px 4px 0 #374151; }
-        .wl-tie { color: #6bffa0; background: #1a2332; border-color: #22c55e; box-shadow: 4px 4px 0 #166534; }
+        .ps-title-row { display: flex; align-items: center; justify-content: space-between; padding: 10px 12px; cursor: grab; touch-action: none; background: #1a2332; border-radius: 0; border-bottom: 2px solid #4169e1; transition: all 0.3s; }
+        body.light-theme .ps-title-row { background: #ffffff; border-bottom-color: #0f172a; }
+        .ps-title-left { text-align: left; }
+        .ps-title { font-size: 1.3rem; font-weight: 700; letter-spacing: 0.6px; color: #00e5ff; }
+        .ps-status-line { font-size: 1rem; color: rgba(255,255,255,0.6); font-weight: 600; margin-top: 2px; }
+        body.light-theme .ps-status-line { color: rgba(0,0,0,0.6); }
+        .ps-title-actions { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
+        .ps-change-table-btn { background: #0b0f14; border: 2px solid #4169e1; color: #00e5ff; font-size: 1rem; font-weight: 700; padding: 4px 8px; border-radius: 0; cursor: pointer; white-space: nowrap; box-shadow: 2px 2px 0px #1e3a8a; transition: all 0.1s; }
+        body.light-theme .ps-change-table-btn { background: #ffffff; border-color: #0f172a; color: #0f172a; box-shadow: 2px 2px 0px #cbd5e1; }
+        .ps-change-table-btn:active { transform: translate(2px, 2px); box-shadow: 0px 0px 0px transparent; }
+        .ps-close-btn { width: 30px; height: 30px; flex-shrink: 0; background: #ff3b3b; border: 2px solid #b91c1c; color: #fff; font-size: 1.2rem; font-weight: 700; cursor: pointer; display: flex; align-items: center; justify-content: center; box-shadow: 2px 2px 0px #7f1d1d; transition: all 0.1s; }
+        .ps-close-btn:active { transform: translate(2px, 2px); box-shadow: 0px 0px 0px transparent; }
+        .ps-body { padding: 20px 12px 0; flex: 1; display: flex; flex-direction: column; align-items: center;}
 
-        .detail-section { margin-bottom: 16px; width: 100%; }
-        .detail-title { font-size: 1.1rem; color: #00e5ff; margin-bottom: 8px; }
-        .bead-road-scroll { width: 100%; overflow-x: auto; padding-bottom: 6px; }
-        .bead-road { display: grid; grid-template-rows: repeat(6, auto); gap: 2px; background: #1a2332; border: 2px solid #4169e1; padding: 4px; width: max-content; min-width: 100%; }
-        .bead-cell { width: 24px; height: 24px; display: flex; align-items: center; justify-content: center; border: 2px solid transparent; font-size: 1rem; font-weight: 700; position: relative; }
+        .hero-predict { background: #1a2332; border: 3px solid #4169e1; border-radius: 0; padding: 30px 20px; margin-bottom: 20px; position: relative; overflow: hidden; display: flex; flex-direction: column; align-items: center; justify-content: center; width: 100%; max-width: 320px; box-shadow: 6px 6px 0px #1e3a8a; transition: all 0.3s; }
+        body.light-theme .hero-predict { background: #ffffff; border-color: #0f172a; box-shadow: 6px 6px 0px #cbd5e1; }
+        .hero-dot-container { position: relative; width: 200px; height: 200px; display: flex; align-items: center; justify-content: center; cursor: pointer; border-radius: 50%; }
+        .progress-ring { position: absolute; top: 0; left: 0; width: 100%; height: 100%; transform: rotate(-90deg); z-index: 1; pointer-events: none; }
+        .progress-ring__circle-bg { fill: transparent; stroke: rgba(255,255,255,0.1); stroke-width: 8; transition: stroke 0.3s; }
+        body.light-theme .progress-ring__circle-bg { stroke: rgba(0,0,0,0.1); }
+        .progress-ring__circle-fill { fill: transparent; stroke: url(#gradient-fire); stroke-width: 8; stroke-linecap: round; transition: stroke-dashoffset 0.8s ease-in-out; }
+        .hero-dot-container::before { content: ''; position: absolute; inset: 8px; border-radius: 50%; background: conic-gradient(from 0deg, #ff0000, #ff8a00, #ffff00, #ff8a00, #ff0000, #ff8a00, #ffff00, #ff8a00, #ff0000); filter: blur(12px); animation: fireRotate 3s linear infinite, fireFlicker 0.5s ease-in-out infinite alternate; z-index: 0; opacity: 0.8; }
+        .hero-dot-container::after { content: ''; position: absolute; inset: 12px; border-radius: 50%; background: conic-gradient(from var(--led-angle), #3bff5e, #3bd4ff, #6c3bff, #ff3bd8, #ff3b3b, #ffb44d, #3bff5e); animation: ledRunBorder 4s linear infinite; z-index: 1; opacity: 0.6; }
+        .hero-dot-inner { position: relative; width: 160px; height: 160px; border-radius: 50%; background: #0b0f14; z-index: 2; display: flex; align-items: center; justify-content: center; box-shadow: inset 0 0 30px rgba(0,0,0,1), 0 0 20px rgba(0,0,0,0.8); overflow: hidden; border: 2px solid rgba(255,255,255,0.1); transition: background 0.3s, border-color 0.3s; }
+        body.light-theme .hero-dot-inner { background: #ffffff; box-shadow: inset 0 0 30px rgba(0,0,0,0.1), 0 0 20px rgba(0,0,0,0.1); border-color: rgba(0,0,0,0.1); }
+        .spin-letter { font-size: 6rem; font-weight: 700; color: #fff; line-height: 1; animation: spinSlow 8s linear infinite; display: flex; align-items: center; justify-content: center; z-index: 3; }
+        .spin-letter.banker { color: #ff5c5c; text-shadow: 0 0 20px #ff3b3b, 0 0 40px #ff0000; }
+        .spin-letter.player { color: #5ec4ff; text-shadow: 0 0 20px #3bb4ff, 0 0 40px #0055ff; }
+        .hero-dot-container.fire::before { animation: fireRotate 0.2s linear infinite, fireFlicker 0.2s ease-in-out infinite alternate; filter: blur(20px) brightness(1.5); transform: scale(1.05); }
+        .fire-particle { position: absolute; width: 8px; height: 8px; background: #ffdd55; border-radius: 50%; pointer-events: none; z-index: 10; box-shadow: 0 0 10px #ffdd55, 0 0 20px #ff8a00, 0 0 30px #ff0000; animation: explode 0.8s cubic-bezier(0.25, 1, 0.5, 1) forwards; }
+        @keyframes explode { 0% { transform: scale(1) translate(0, 0); opacity: 1; } 100% { transform: scale(0) translate(var(--tx), var(--ty)); opacity: 0; } }
+        .status-info { text-align: center; margin-top: 15px; z-index: 3; }
+        .status-pattern { font-size: 1.3rem; font-weight: 700; color: #00e5ff; }
+        .status-conf { font-size: 1rem; font-weight: 600; color: rgba(255,255,255,0.6); margin-top: 2px; }
+        body.light-theme .status-conf { color: rgba(0,0,0,0.6); }
+
+        .wl-row { display: flex; gap: 8px; margin-bottom: 20px; width: 100%; max-width: 320px;}
+        .wl-item { flex: 1; font-size: 1rem; font-weight: 700; padding: 10px 0; border-radius: 0; text-align: center; border: 2px solid transparent; position: relative; overflow: hidden; transition: transform 0.1s ease-out; cursor: pointer; }
+        .wl-item.shake-active { animation: shakeAndShrink 0.4s ease-in-out; }
+        .wl-item b { font-size: 1.5rem; font-weight: 700; display: block; z-index: 2; position: relative; margin-top: 2px;}
+        .wl-win { color: #ffb44d; background: #1a2332; border-color: #ff8a00; box-shadow: 4px 4px 0px #b45309; }
+        body.light-theme .wl-win { background: #ffffff; }
+        .wl-win::after { content: ''; position: absolute; bottom: 0; left: 0; width: 100%; height: 60%; background: linear-gradient(0deg, rgba(255,138,0,0.5), transparent); animation: burnUp 1.5s ease-out infinite; pointer-events: none; z-index: 0; }
+        .wl-win.chay-manh { animation: shake 0.2s infinite; border-color: #ff8a00; box-shadow: 0 0 20px #ff8a00, inset 0 0 20px #ff8a00; }
+        .wl-win.chay-manh::before { content: ''; position: absolute; inset: 0; background: radial-gradient(circle at bottom, #ffff00 0%, #ff8a00 40%, #ff0000 80%, transparent 100%); opacity: 0.8; animation: fireFlicker 0.2s infinite alternate; z-index: 1; pointer-events: none; }
+        .wl-lose { color: #a0a0a0; background: #1a2332; border-color: #6b7280; box-shadow: 4px 4px 0px #374151; }
+        body.light-theme .wl-lose { background: #ffffff; color: #666; }
+        .rain-drop { position: absolute; width: 2px; height: 12px; background: rgba(180, 220, 255, 0.6); border-radius: 0; top: -20px; animation: rainFall linear infinite; pointer-events: none; z-index: 0; }
+        body.light-theme .rain-drop { background: rgba(100, 150, 255, 0.4); }
+        .wl-tie { color: #6bffa0; background: #1a2332; border-color: #22c55e; box-shadow: 4px 4px 0px #166534; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+        body.light-theme .wl-tie { background: #ffffff; color: #10b981; }
+        .tie-icon { font-size: 1.5rem; margin-bottom: 0px; animation: bubblePulse 1s ease-in-out infinite; }
+
+        .detail-section { margin-bottom: 16px; width: 100%; max-width: 100%;}
+        .detail-title { font-size: 1.1rem; font-weight: 700; color: #00e5ff; text-transform: uppercase; letter-spacing: 0.4px; margin-bottom: 8px; }
+        .bead-road-scroll { width: 100%; overflow-x: auto; overflow-y: hidden; -webkit-overflow-scrolling: touch; padding-bottom: 6px; }
+        .bead-road-scroll::-webkit-scrollbar { height: 4px; }
+        .bead-road-scroll::-webkit-scrollbar-thumb { background: rgba(255,138,0,0.6); }
+        .bead-road { display: grid; grid-template-rows: repeat(6, auto); gap: 2px; background: #1a2332; border: 2px solid #4169e1; border-radius: 0; padding: 4px; width: max-content; min-width: 100%; transition: all 0.3s; }
+        body.light-theme .bead-road { background: #ffffff; border-color: #0f172a; }
+        .bead-cell { width: 24px; height: 24px; border-radius: 50%; position: relative; flex-shrink: 0; display: flex; align-items: center; justify-content: center; border: 2px solid transparent; box-sizing: border-box; background: transparent; font-size: 1rem; font-weight: 700; }
         .bead-cell.banker { border-color: #ff3b3b; color: #ff6b6b; }
         .bead-cell.player { border-color: #3bb4ff; color: #6bb8ff; }
-        .bead-cell .tie-badge { position: absolute; top: -4px; right: -4px; width: 12px; height: 12px; background: #22c55e; color: #fff; font-size: 0.6rem; display: flex; align-items: center; justify-content: center; }
-        .history-row { display: flex; justify-content: space-between; font-size: 1.1rem; padding: 6px 10px; margin-bottom: 4px; font-weight: 700; border: 2px solid transparent; }
+        .bead-cell .cell-letter { line-height: 1; }
+        .bead-cell .tie-badge { position: absolute; top: -4px; right: -4px; width: 14px; height: 14px; border-radius: 50%; background: #22c55e; border: 1px solid #fff; font-size: 0.6rem; display: flex; align-items: center; justify-content: center; color: #fff; font-weight: 700; z-index: 2; }
+        .bead-cell.moi-nhat { background: rgba(255,138,0,0.25); }
+
+        .history-row { display: flex; justify-content: space-between; font-size: 1.1rem; padding: 6px 10px; border-radius: 0; margin-bottom: 4px; font-weight: 700; border: 2px solid transparent;}
         .history-row.win { background: rgba(34,197,94,0.15); border-color: #22c55e; color: #4ade80; }
         .history-row.lose { background: rgba(239,68,68,0.15); border-color: #ef4444; color: #f87171; }
-        .history-empty { text-align: center; color: rgba(255,255,255,0.4); font-size: 1rem; }
-
-        /* KEY GATE + THÔNG BÁO KEY TRONG KEY GATE */
-        #hthoKeyGate { position: fixed; inset: 0; z-index: 2147483647; background: #0b0f14; display: flex; align-items: center; justify-content: center; padding: 20px; font-family: 'VT323', monospace; color: #fff; }
-        #hthoKeyCard { position: relative; width: min(360px,92vw); background: #0b0f14; border: 3px solid #4169e1; padding: 30px 24px; box-shadow: 8px 8px 0 #1e3a8a; }
-        #hthoKeyCard h2 { margin: 0 0 20px; font-size: 2rem; color: #00e5ff; text-transform: uppercase; border-bottom: 2px dashed #4169e1; padding-bottom: 10px; }
-
-        /* KHUNG THÔNG BÁO KEY ĐÃ CẤP */
-        #assignedKeyBox {
-            display: none;
-            background: #22c55e;
-            color: #000;
-            border: 2px solid #166534;
-            box-shadow: 3px 3px 0 #166534;
-            padding: 12px;
-            margin-bottom: 16px;
-            cursor: pointer;
-            text-align: center;
-            font-size: 1.2rem;
-            font-weight: 700;
-            animation: bubblePulse 1.2s infinite;
-        }
-        #assignedKeyDetail {
-            display: none;
-            background: #0f172a;
-            color: #00e5ff;
-            border: 2px dashed #4169e1;
-            padding: 10px;
-            margin-bottom: 16px;
-            text-align: center;
-            font-size: 1.1rem;
-            cursor: pointer;
-            word-break: break-all;
-        }
-
-        #hthoKeyInput { width: 100%; box-sizing: border-box; padding: 12px 14px; border: 2px solid #4169e1; background: #1a2332; color: #00e5ff; font-size: 1.5rem; font-family: 'VT323', monospace; outline: none; margin-bottom: 20px; }
-        #hthoKeyBtn { width: 100%; padding: 14px; border: 2px solid #4169e1; background: #4169e1; color: #fff; font-weight: 700; font-size: 1.4rem; font-family: 'VT323', monospace; cursor: pointer; box-shadow: 4px 4px 0 #1e3a8a; }
-        #hthoKeyMsg { min-height: 24px; margin-top: 15px; font-size: 1.2rem; color: #ff3b3b; text-align: center; }
-        #hthoKeyContact { display: block; text-align: center; margin-top: 25px; padding: 10px; color: #fff; background: #0b0f14; border: 2px solid #aeb8ca; text-decoration: none; font-size: 1.2rem; }
-        #hthoKeyBadge { margin-top: 30px; color: #4a5c7a; font-size: 1rem; text-align: center; text-transform: uppercase; }
-        body.hthoLocked { overflow: hidden; }
+        body.light-theme .history-row.win { color: #065f46; }
+        body.light-theme .history-row.lose { color: #991b1b; }
+        .history-row .h-sid { color: rgba(255,255,255,0.5); }
+        body.light-theme .history-row .h-sid { color: rgba(0,0,0,0.5); }
+        .history-empty { text-align: center; color: rgba(255,255,255,0.4); font-size: 1rem; padding: 10px 0; }
+        body.light-theme .history-empty { color: rgba(0,0,0,0.4); }
     </style>
     <link href="https://fonts.googleapis.com/css2?family=VT323&display=swap" rel="stylesheet">
+
+<style id="htho-key-lock-style">
+#hthoKeyGate{position:fixed;inset:0;z-index:2147483647;background:#0b0f14;display:flex;align-items:center;justify-content:center;padding:20px;font-family:'VT323', monospace;color:#fff;overflow:hidden}
+#hthoKeyGate::before{content:'';position:absolute;inset:0;background-image:linear-gradient(rgba(65,105,225,0.1) 1px, transparent 1px),linear-gradient(90deg, rgba(65,105,225,0.1) 1px, transparent 1px);background-size:20px 20px;z-index:0;pointer-events:none}
+#hthoKeyCard{position:relative;width:min(360px,92vw);background:#0b0f14;border:3px solid #4169e1;border-radius:0;padding:30px 24px;box-shadow:8px 8px 0px #1e3a8a;text-align:left;z-index:1;}
+#hthoKeyCard h2{margin:0 0 20px;font-size:2rem;font-weight:400;color:#00e5ff;text-transform:uppercase;letter-spacing:2px;border-bottom:2px dashed #4169e1;padding-bottom:10px;}
+
+#assignedKeyBox{display:none;background:#22c55e;color:#000;border:2px solid #166534;box-shadow:3px 3px 0 #166534;padding:12px;margin-bottom:16px;cursor:pointer;text-align:center;font-size:1.2rem;font-weight:700;animation:bubblePulse 1.2s infinite;}
+#assignedKeyDetail{display:none;background:#0f172a;color:#00e5ff;border:2px dashed #4169e1;padding:10px;margin-bottom:16px;text-align:center;font-size:1.1rem;cursor:pointer;word-break:break-all;}
+
+#hthoKeyInput{width:100%;box-sizing:border-box;padding:12px 14px;border-radius:0;border:2px solid #4169e1;background:#1a2332;color:#00e5ff;font-size:1.5rem;font-family:'VT323', monospace;outline:none;letter-spacing:2px;transition:all 0.2s;margin-bottom: 20px;}
+#hthoKeyInput::placeholder{color:#4a5c7a}
+#hthoKeyInput:focus{border-color:#00e5ff;box-shadow:4px 4px 0px #00e5ff;background:#0f172a;}
+#hthoKeyBtn{width:100%;padding:14px;border:2px solid #4169e1;border-radius:0;background:#4169e1;color:#fff;font-weight:700;font-size:1.4rem;font-family:'VT323', monospace;cursor:pointer;letter-spacing:2px;text-transform:uppercase;box-shadow:4px 4px 0px #1e3a8a;transition:all 0.1s;}
+#hthoKeyBtn:active{transform:translate(4px, 4px);box-shadow:0px 0px 0px #1e3a8a;}
+#hthoKeyBtn:disabled{opacity:.5;cursor:not-allowed;transform:none;box-shadow:4px 4px 0px #1e3a8a;}
+.hthoKeyMsg{min-height:24px;margin-top:15px;font-size:1.2rem;font-weight:400;color:#ff3b3b;transition:all 0.3s;text-align:center;}
+#hthoKeyContact{display:block;text-align:center;margin-top:25px;padding:10px;color:#fff;background:#0b0f14;border:2px solid #aeb8ca;border-radius:0;text-decoration:none;font-size:1.2rem;font-family:'VT323', monospace;box-shadow:3px 3px 0px #aeb8ca;transition:all 0.1s;}
+#hthoKeyContact:active{transform:translate(3px, 3px);box-shadow:0px 0px 0px #aeb8ca;}
+#hthoKeyBadge{margin-top:30px;color:#4a5c7a;font-size:1rem;text-align:center;text-transform:uppercase;letter-spacing:1px;}
+body.hthoLocked{overflow:hidden}
+</style>
 </head>
 <body class="hthoLocked">
 
@@ -153,24 +201,21 @@ document.getElementById('userLabel').textContent = '👤 ' + (sessionStorage.get
 
 <div class="theme-toggle-btn" id="themeToggleBtn">🌙</div>
 
-<!-- KEY GATE + KHUNG THÔNG BÁO ĐÃ CẤP KEY -->
 <div id="hthoKeyGate" aria-modal="true" role="dialog">
   <div id="hthoKeyCard">
     <h2>🔐 KEY TOOL</h2>
 
-    <!-- Khung thông báo màu xanh nằm ngay trong bảng KEY -->
+    <!-- Khung thông báo cấp key nằm ngay trong bảng KEY -->
     <div id="assignedKeyBox">
       🎁 BẠN ĐÃ ĐƯỢC CẤP KEY!<br>
       <span style="font-size:0.95rem;">(Nhấn vào đây để xem KEY của bạn)</span>
     </div>
-
-    <!-- Khung chi tiết key xổ ra khi bấm -->
     <div id="assignedKeyDetail"></div>
 
-    <input id="hthoKeyInput" type="text" placeholder="HTHO-XXXXXXXX">
+    <input id="hthoKeyInput" type="text" inputmode="text" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="HTHO-XXXXXXXX">
     <button id="hthoKeyBtn" type="button">XÁC MINH</button>
-    <div id="hthoKeyMsg"></div>
-    <a id="hthoKeyContact" href="https://t.me/hlinh0" target="_blank">[ LIÊN HỆ MUA KEY: @hlinh0 ]</a>
+    <div id="hthoKeyMsg" class="hthoKeyMsg"></div>
+    <a id="hthoKeyContact" href="https://t.me/hlinh0" target="_blank" rel="noopener noreferrer">[ LIÊN HỆ MUA KEY: @hlinh0 ]</a>
     <div id="hthoKeyBadge">Bảo vệ bởi HTHO SERVER</div>
   </div>
 </div>
@@ -192,10 +237,15 @@ document.getElementById('userLabel').textContent = '👤 ' + (sessionStorage.get
     <span class="fab-label" id="fabLabel">CHỜ</span>
 </div>
 
+<div class="predict-bubble" id="predictBubble">
+    <span class="predict-bubble-dot"></span>
+    <span id="predictBubbleText">Đang phân tích...</span>
+</div>
+
 <div class="predict-screen-wrap" id="predictScreenWrap">
-<div class="predict-screen">
+<div class="predict-screen" id="predictScreen">
     <div class="ps-title-row" id="psTitleRow">
-        <div>
+        <div class="ps-title-left">
             <div class="ps-title" id="widgetTableName">BÀN --</div>
             <div class="ps-status-line" id="statusLine">Đang tải...</div>
         </div>
@@ -204,24 +254,42 @@ document.getElementById('userLabel').textContent = '👤 ' + (sessionStorage.get
             <button class="ps-close-btn" id="closeBtn">✕</button>
         </div>
     </div>
+
     <div class="ps-body">
-        <div class="hero-predict">
-            <div class="hero-dot-container">
+        <div class="hero-predict" id="heroPredict">
+            <div class="hero-dot-container" id="heroDotWrap">
+                <svg class="progress-ring" width="200" height="200">
+                    <defs>
+                        <linearGradient id="gradient-fire" x1="0%" y1="0%" x2="100%" y2="100%">
+                            <stop offset="0%" stop-color="#ff8a00" />
+                            <stop offset="50%" stop-color="#ffb44d" />
+                            <stop offset="100%" stop-color="#ff3b3b" />
+                        </linearGradient>
+                    </defs>
+                    <circle class="progress-ring__circle-bg" stroke-width="8" fill="transparent" r="92" cx="100" cy="100"/>
+                    <circle class="progress-ring__circle-fill" id="progressCircle" stroke-width="8" fill="transparent" r="92" cx="100" cy="100" stroke-dasharray="578" stroke-dashoffset="578"/>
+                </svg>
                 <div class="hero-dot-inner">
                     <div class="spin-letter" id="predictDot">?</div>
                 </div>
             </div>
-            <div class="status-pattern" id="statusText">Đang phân tích...</div>
-            <div class="status-conf" id="statusLineInside"></div>
+            <div class="status-info">
+                <div class="status-pattern" id="statusText">Đang phân tích...</div>
+                <div class="status-conf" id="statusLineInside"></div>
+            </div>
         </div>
+
         <div class="wl-row">
             <span class="wl-item wl-win" id="boxWin">WIN<b id="winCount">0</b></span>
             <span class="wl-item wl-lose" id="boxLose">LOSE<b id="loseCount">0</b></span>
-            <span class="wl-item wl-tie" id="boxTie">TIE<b id="tieCount">0</b></span>
+            <span class="wl-item wl-tie" id="boxTie"><div class="tie-icon">🤝</div>TIE<b id="tieCount">0</b></span>
         </div>
+
         <div class="detail-section">
             <div class="detail-title">Bead Road</div>
-            <div class="bead-road-scroll"><div class="bead-road" id="roadRow"></div></div>
+            <div class="bead-road-scroll">
+                <div class="bead-road" id="roadRow"></div>
+            </div>
         </div>
         <div class="detail-section">
             <div class="detail-title">Lịch sử</div>
@@ -232,196 +300,580 @@ document.getElementById('userLabel').textContent = '👤 ' + (sessionStorage.get
 </div>
 
 <script>
-const THEME_KEY = 'htho_bcr_theme';
-const themeToggleBtn = document.getElementById('themeToggleBtn');
-function applyTheme(isLight) {
-    document.body.classList.toggle('light-theme', isLight);
-    themeToggleBtn.textContent = isLight ? '☀️' : '🌙';
-}
-if (localStorage.getItem(THEME_KEY) === 'light') applyTheme(true);
-themeToggleBtn.addEventListener('click', () => {
-    const isLight = document.body.classList.contains('light-theme');
-    applyTheme(!isLight);
-    localStorage.setItem(THEME_KEY, !isLight ? 'light' : 'dark');
-});
+    const WEIGHT_CONFIG = {
+        STREAK_FOLLOW_MIN: 4,
+        STREAK_BREAK_EQ: 3,
+        ALT_1_1_MIN: 7,
+        PATTERN_2_2_MIN: 4,
+        BIAS_THRESHOLD: 0.65,
+        MIN_DATA_FOR_AI: 10,
+    };
 
-function getLocalData(table) { try { return JSON.parse(localStorage.getItem('htho_bcr_' + table)) || { win:0, lose:0, tie:0, history:[] }; } catch(e) { return { win:0, lose:0, tie:0, history:[] }; } }
-function saveLocalData(table, data) { try { localStorage.setItem('htho_bcr_' + table, JSON.stringify(data)); } catch(e) {} }
+    function phanTichMPDE(lichSuBP) {
+        const len = lichSuBP.length;
+        if (len < 4) {
+            return { 
+                predict: len > 0 ? (lichSuBP[len-1] === 'BANKER' ? 'PLAYER' : 'BANKER') : 'BANKER',
+                confidence: 50, 
+                pattern: 'Chưa đủ dữ liệu',
+                weights: {}
+            };
+        }
 
-const API_URL = 'https://bcr-qlsb.onrender.com/api/analyze';
-const SO_O_ROAD = 16;
+        const window50 = lichSuBP.slice(-50);
+        const window20 = lichSuBP.slice(-20);
+        const window8 = lichSuBP.slice(-8);
+        const lastResult = window50[window50.length - 1];
 
-let allData = {};
-let currentTable = null;
-let lichSuBP = [], lichSuDayDu = [], lastLength = 0;
-let huongDuDoan = null, duDoanChoIndex = null;
-let soWin = 0, soLose = 0, soTie = 0;
-let lichSuDuDoanHienThi = [];
+        let streak = 1;
+        for (let i = window50.length - 2; i >= 0; i--) {
+            if (window50[i] === lastResult) streak++;
+            else break;
+        }
 
-const statusLineEl = document.getElementById('statusLine');
-const statusTextEl = document.getElementById('statusText');
-const statusLineInsideEl = document.getElementById('statusLineInside');
-const winCountEl = document.getElementById('winCount');
-const loseCountEl = document.getElementById('loseCount');
-const tieCountEl = document.getElementById('tieCount');
-const roadRowEl = document.getElementById('roadRow');
-const historyPanelEl = document.getElementById('historyPanel');
-const widgetTableNameEl = document.getElementById('widgetTableName');
-const fabPctEl = document.getElementById('fabPct');
-const fabLabelEl = document.getElementById('fabLabel');
-const fabBcr = document.getElementById('fabBcr');
-const predictDotEl = document.getElementById('predictDot');
+        if (streak >= WEIGHT_CONFIG.STREAK_FOLLOW_MIN) {
+            const conf = Math.min(95, 70 + (streak * 4));
+            return {
+                predict: lastResult === 'BANKER' ? 'BANKER' : 'PLAYER',
+                confidence: conf,
+                pattern: 'Bệt ' + (lastResult === 'BANKER' ? 'CÁI' : 'CON') + ' (' + streak + ')',
+                weights: { streak_follow: streak }
+            };
+        }
 
-function xuLyChuoiKetQua(ketQuaStr) { return ketQuaStr.replace(/[^PBT]/g, '').split('').map(c => c === 'B' ? 'BANKER' : c === 'P' ? 'PLAYER' : 'TIE'); }
-function soSanhTuNhien(a, b) {
-    const taA = a.match(/^([A-Za-z]*)(\d*)/), taB = b.match(/^([A-Za-z]*)(\d*)/);
-    const chuA = taA[1], soA = parseInt(taA[2] || '0', 10);
-    const chuB = taB[1], soB = parseInt(taB[2] || '0', 10);
-    if (chuA !== chuB) return chuA.localeCompare(chuB);
-    return soA - soB;
-}
-function capNhatWinLose() { winCountEl.textContent = soWin; loseCountEl.textContent = soLose; tieCountEl.textContent = soTie; }
-function themVaoLichSuHienThi(nhan, duDoan, ketQua) {
-    lichSuDuDoanHienThi.push({ nhan, duDoan, ketQua, dung: duDoan === ketQua });
-    if (lichSuDuDoanHienThi.length > 30) lichSuDuDoanHienThi.shift();
-    veLichSu();
-    saveLocalData(currentTable, { win: soWin, lose: soLose, tie: soTie, history: lichSuDuDoanHienThi });
-}
-function veLichSu() {
-    if (lichSuDuDoanHienThi.length === 0) { historyPanelEl.innerHTML = '<div class="history-empty">Chưa có lịch sử</div>'; return; }
-    historyPanelEl.innerHTML = [...lichSuDuDoanHienThi].reverse().map(h => `<div class="history-row ${h.dung?'win':'lose'}"><span>${h.nhan}</span><span>${h.dung?'✓':'✗'} ${h.ketQua === 'BANKER' ? 'Banker' : 'Player'}</span></div>`).join('');
-}
-function veBangCau(containerEl, arrDayDu) {
-    containerEl.innerHTML = '';
-    arrDayDu.slice(-SO_O_ROAD).forEach(kq => {
-        const dot = document.createElement('div');
-        dot.className = 'mini-dot ' + (kq === 'BANKER' ? 'banker' : kq === 'PLAYER' ? 'player' : 'tie');
-        dot.textContent = kq === 'BANKER' ? 'B' : (kq === 'PLAYER' ? 'P' : 'T');
-        containerEl.appendChild(dot);
-    });
-}
-function veBeadRoad(containerEl, arrDayDu) {
-    containerEl.innerHTML = '';
-    const SO_HANG = 6, oLuoi = [];
-    arrDayDu.forEach(kq => { if (kq === 'TIE') { if (oLuoi.length) oLuoi[oLuoi.length-1].soTieDeLen++; } else oLuoi.push({ ketQua: kq, soTieDeLen: 0 }); });
-    const viTri = []; let cot = 0, hang = 0, mauTruoc = null;
-    oLuoi.forEach(o => {
-        if (mauTruoc === null) { cot = 0; hang = 0; }
-        else if (o.ketQua === mauTruoc) { if (hang < SO_HANG - 1) hang++; else cot++; }
-        else { cot++; hang = 0; }
-        viTri.push({ ...o, cot, hang }); mauTruoc = o.ketQua;
-    });
-    containerEl.style.gridTemplateColumns = `repeat(${Math.max(1, (viTri.length?viTri[viTri.length-1].cot+1:1))}, 24px)`;
-    viTri.forEach((o, i) => {
-        const cell = document.createElement('div');
-        cell.className = 'bead-cell ' + (o.ketQua === 'BANKER' ? 'banker' : 'player');
-        cell.style.gridColumn = (o.cot + 1); cell.style.gridRow = (o.hang + 1);
-        cell.textContent = o.ketQua === 'BANKER' ? 'B' : 'P';
-        if (o.soTieDeLen > 0) { const badge = document.createElement('span'); badge.className = 'tie-badge'; badge.textContent = o.soTieDeLen > 1 ? o.soTieDeLen : 'T'; cell.appendChild(badge); }
-        containerEl.appendChild(cell);
-    });
-}
+        if (streak === WEIGHT_CONFIG.STREAK_BREAK_EQ) {
+            return {
+                predict: lastResult === 'BANKER' ? 'PLAYER' : 'BANKER',
+                confidence: 75,
+                pattern: 'Bẻ Bệt (' + streak + ')',
+                weights: { streak_break: 3 }
+            };
+        }
 
-const tlsScrollEl = document.getElementById('tlsScroll');
-const tlsEmptyMsgEl = document.getElementById('tlsEmptyMsg');
+        let soLanDoi = 0;
+        for (let i = 1; i < window8.length; i++) {
+            if (window8[i] !== window8[i-1]) soLanDoi++;
+        }
+        if (window8.length >= 6 && soLanDoi >= WEIGHT_CONFIG.ALT_1_1_MIN) {
+            return {
+                predict: lastResult === 'BANKER' ? 'PLAYER' : 'BANKER',
+                confidence: 85,
+                pattern: 'Cầu 1-1',
+                weights: { alt_1_1: soLanDoi }
+            };
+        }
 
-function veDanhSachBan() {
-    const tenBans = Object.keys(allData).sort(soSanhTuNhien);
-    if (tenBans.length === 0) { tlsScrollEl.innerHTML = ''; tlsScrollEl.appendChild(tlsEmptyMsgEl); tlsEmptyMsgEl.textContent = 'Chưa có bàn nào đang chạy, đang thử lại...'; return; }
-    tlsScrollEl.innerHTML = '';
-    tenBans.forEach(ten => {
-        const arr = xuLyChuoiKetQua((allData[ten] && allData[ten].ket_qua) || '');
-        const soB = arr.filter(x => x === 'BANKER').length, soP = arr.filter(x => x === 'PLAYER').length, soT = arr.filter(x => x === 'TIE').length;
-        const card = document.createElement('div'); card.className = 'table-card';
-        card.innerHTML = `<div class="table-card-top"><span class="table-card-name">BÀN ${ten}</span><span class="table-card-stats">B ${soB} P ${soP} T ${soT}</span></div><div class="mini-road" id="miniRoad_${ten}"></div>`;
-        card.addEventListener('click', () => chonBan(ten));
-        tlsScrollEl.appendChild(card);
-        const miniRoadEl = card.querySelector(`#miniRoad_${ten}`);
-        if (arr.length === 0) miniRoadEl.innerHTML = '<span class="table-card-empty">Chưa có cầu</span>'; else veBangCau(miniRoadEl, arr);
-    });
-}
-
-function chonBan(ten) {
-    currentTable = ten; widgetTableNameEl.textContent = 'BÀN ' + currentTable;
-    lichSuBP = []; lichSuDayDu = []; lastLength = 0; huongDuDoan = null; duDoanChoIndex = null;
-    const localData = getLocalData(currentTable);
-    soWin = localData.win || 0; soLose = localData.lose || 0; soTie = localData.tie || 0;
-    lichSuDuDoanHienThi = localData.history || [];
-    capNhatWinLose(); veLichSu(); capNhatVongTron(null);
-    document.getElementById('tableListScreen').style.display = 'none';
-    document.getElementById('predictScreenWrap').classList.add('show');
-    fabBcr.classList.add('show');
-    if (allData[currentTable]) xuLyDuLieuBan();
-}
-
-function capNhatVongTron(huong) {
-    fabBcr.classList.remove('banker', 'player'); predictDotEl.classList.remove('banker', 'player');
-    if (!huong) { fabPctEl.textContent = '--%'; fabLabelEl.textContent = 'CHỜ'; predictDotEl.textContent = '?'; statusTextEl.textContent = 'Đang phân tích...'; statusLineInsideEl.textContent = ''; return; }
-    const laPlayer = huong === 'PLAYER', conf = window._confidenceHienTai || 50;
-    fabBcr.classList.add(laPlayer ? 'player' : 'banker'); fabPctEl.textContent = conf + '%'; fabLabelEl.textContent = laPlayer ? 'CON' : 'CÁI';
-    predictDotEl.classList.add(laPlayer ? 'player' : 'banker'); predictDotEl.textContent = laPlayer ? 'P' : 'B';
-    statusTextEl.textContent = laPlayer ? 'CON (PLAYER)' : 'CÁI (BANKER)'; statusLineInsideEl.textContent = 'Độ tin cậy: ' + conf + '%';
-}
-
-async function fetchData() {
-    try {
-        const res = await fetch(API_URL);
-        if (!res.ok) throw new Error('HTTP ' + res.status);
-        const json = await res.json();
-        if (json && Array.isArray(json.result)) {
-            allData = {};
-            json.result.forEach(item => {
-                if (!item || item.table == null) return;
-                allData[String(item.table)] = {
-                    ket_qua: String(item.history || '').replace(/[^PBT]/g, ''),
-                    predict: item.predict === 'P' ? 'PLAYER' : (item.predict === 'B' ? 'BANKER' : null),
-                    confidence: item.confidence || 50,
-                    pattern: item.pattern || 'Không rõ',
-                    advice: item.advice || ''
+        if (window8.length >= 8) {
+            const pattern = window8.map(x => x === 'BANKER' ? 'B' : 'P').join('');
+            const is2_2 = /^(BBPP|PPBB)+(B|P)?$/.test(pattern) || /^((BB|PP)(BB|PP)+)/.test(pattern);
+            if (is2_2) {
+                const expectedNext = pattern.slice(-2) === 'BB' ? 'PP' : 'BB';
+                return {
+                    predict: expectedNext[0] === 'B' ? 'BANKER' : 'PLAYER',
+                    confidence: 75,
+                    pattern: 'Cầu 2-2',
+                    weights: { pattern_2_2: 1 }
                 };
+            }
+        }
+
+        const soB20 = window20.filter(x => x === 'BANKER').length;
+        const tyLeB20 = soB20 / window20.length;
+        if (tyLeB20 >= WEIGHT_CONFIG.BIAS_THRESHOLD) {
+            return {
+                predict: 'BANKER',
+                confidence: 65,
+                pattern: 'Nghiêng CÁI (' + Math.round(tyLeB20 * 100) + '%)',
+                weights: { bias: tyLeB20 }
+            };
+        }
+        if (tyLeB20 <= 1 - WEIGHT_CONFIG.BIAS_THRESHOLD) {
+            return {
+                predict: 'PLAYER',
+                confidence: 65,
+                pattern: 'Nghiêng CON (' + Math.round((1 - tyLeB20) * 100) + '%)',
+                weights: { bias: 1 - tyLeB20 }
+            };
+        }
+
+        if (window8.length >= 6) {
+            const pattern3 = window8.map(x => x === 'BANKER' ? 'B' : 'P').join('');
+            if (/^(BBBPPP|PPPBBB)+(B|P){0,3}$/.test(pattern3)) {
+                const last3 = pattern3.slice(-3);
+                const expectedNext = last3 === 'BBB' ? 'P' : 'B';
+                return {
+                    predict: expectedNext === 'B' ? 'BANKER' : 'PLAYER',
+                    confidence: 72,
+                    pattern: 'Cầu 3-3',
+                    weights: { pattern_3_3: 1 }
+                };
+            }
+        }
+
+        const window5 = lichSuBP.slice(-5);
+        const soB5 = window5.filter(x => x === 'BANKER').length;
+        const soP5 = window5.length - soB5;
+        if (soB5 > soP5 + 1) {
+            return {
+                predict: 'BANKER',
+                confidence: 58,
+                pattern: 'Theo đà CÁI',
+                weights: { momentum: soB5 }
+            };
+        }
+        if (soP5 > soB5 + 1) {
+            return {
+                predict: 'PLAYER',
+                confidence: 58,
+                pattern: 'Theo đà CON',
+                weights: { momentum: soP5 }
+            };
+        }
+
+        return {
+            predict: lastResult === 'BANKER' ? 'BANKER' : 'PLAYER',
+            confidence: 52,
+            pattern: 'Cầu nhiễu (không rõ)',
+            weights: {}
+        };
+    }
+
+    const themeToggleBtn = document.getElementById('themeToggleBtn');
+    const THEME_KEY = 'htho_bcr_theme';
+    function applyTheme(isLight) {
+        if (isLight) { document.body.classList.add('light-theme'); themeToggleBtn.textContent = '☀️'; }
+        else { document.body.classList.remove('light-theme'); themeToggleBtn.textContent = '🌙'; }
+    }
+    if (localStorage.getItem(THEME_KEY) === 'light') applyTheme(true);
+    themeToggleBtn.addEventListener('click', () => {
+        const isLight = document.body.classList.contains('light-theme');
+        applyTheme(!isLight);
+        localStorage.setItem(THEME_KEY, !isLight ? 'light' : 'dark');
+    });
+
+    function getLocalData(table) {
+        try { const raw = localStorage.getItem('htho_bcr_' + table); if (raw) return JSON.parse(raw); } catch(e) {}
+        return { win: 0, lose: 0, tie: 0, history: [] };
+    }
+    function saveLocalData(table, data) {
+        try { localStorage.setItem('htho_bcr_' + table, JSON.stringify(data)); } catch(e) {}
+    }
+
+    function animateWlBox(element) {
+        element.classList.add('shake-active');
+        setTimeout(() => element.classList.remove('shake-active'), 400);
+    }
+    function kichHoatChayTo() {
+        const winBox = document.getElementById('boxWin'); if(!winBox) return;
+        winBox.classList.add('chay-manh');
+        for(let i=0; i<25; i++) {
+            const p = document.createElement('div'); p.className = 'fire-particle'; winBox.appendChild(p);
+            const angle = Math.random() * Math.PI * 2, dist = 40 + Math.random() * 60;
+            p.style.setProperty('--tx', Math.cos(angle) * dist + 'px');
+            p.style.setProperty('--ty', Math.sin(angle) * dist + 'px');
+            p.style.left = '50%'; p.style.top = '50%';
+            const size = 4 + Math.random() * 8; p.style.width = size + 'px'; p.style.height = size + 'px';
+            setTimeout(() => p.remove(), 800);
+        }
+        setTimeout(() => winBox.classList.remove('chay-manh'), 1500);
+    }
+    function taoMuaRoiNen() {
+        const loseBox = document.getElementById('boxLose'); if(!loseBox) return;
+        loseBox.querySelectorAll('.rain-drop').forEach(d => d.remove());
+        for(let i=0; i<5; i++) {
+            const d = document.createElement('div'); d.className = 'rain-drop';
+            d.style.left = (Math.random() * 100) + '%';
+            d.style.animationDuration = (0.8 + Math.random() * 0.5) + 's';
+            d.style.animationDelay = (Math.random() * 1) + 's';
+            loseBox.appendChild(d);
+        }
+    }
+    function kichHoatMuaTo() {
+        const loseBox = document.getElementById('boxLose'); if(!loseBox) return;
+        for(let i=0; i<40; i++) {
+            const d = document.createElement('div'); d.className = 'rain-drop';
+            d.style.left = (Math.random() * 100) + '%'; d.style.width = '3px'; d.style.height = '18px';
+            d.style.background = 'rgba(180, 220, 255, 0.8)';
+            d.style.animationDuration = (0.4 + Math.random() * 0.3) + 's';
+            d.style.animationDelay = (Math.random() * 0.3) + 's';
+            loseBox.appendChild(d);
+            setTimeout(() => d.remove(), 1200);
+        }
+    }
+    function taoTiaLuaToanManHinh(x, y) {
+        for(let i=0; i<12; i++) {
+            const s = document.createElement('div');
+            s.style.position = 'fixed'; s.style.left = x + 'px'; s.style.top = y + 'px';
+            s.style.width = '5px'; s.style.height = '5px'; s.style.background = '#fff';
+            s.style.borderRadius = '50%'; s.style.boxShadow = '0 0 10px #ff8a00, 0 0 20px #ff0000';
+            s.style.pointerEvents = 'none'; s.style.zIndex = '99999';
+            const angle = Math.random() * Math.PI * 2, dist = 30 + Math.random() * 60;
+            s.style.transition = 'transform 0.5s ease-out, opacity 0.5s ease-out';
+            document.body.appendChild(s);
+            requestAnimationFrame(() => {
+                s.style.transform = `translate(${Math.cos(angle) * dist}px, ${Math.sin(angle) * dist}px) scale(0)`;
+                s.style.opacity = '0';
             });
+            setTimeout(() => s.remove(), 550);
         }
-        if (document.getElementById('tableListScreen').style.display !== 'none') veDanhSachBan();
-        if (currentTable && allData[currentTable]) xuLyDuLieuBan();
-    } catch (err) { console.error(err); }
-}
+    }
+    document.body.addEventListener('pointerdown', e => taoTiaLuaToanManHinh(e.clientX, e.clientY));
 
-function xuLyDuLieuBan() {
-    const tableData = allData[currentTable]; if (!tableData) return;
-    const arrDayDu = xuLyChuoiKetQua(tableData.ket_qua || '');
-    if (arrDayDu.length <= lastLength) return;
-    const soLuongMoi = arrDayDu.length - lastLength;
-    lastLength = arrDayDu.length; lichSuDayDu = arrDayDu; lichSuBP = arrDayDu.filter(x => x !== 'TIE');
-    if (huongDuDoan && duDoanChoIndex !== null) {
-        for (let i = 0; i < soLuongMoi; i++) {
-            const idx = lichSuDayDu.length - soLuongMoi + i, kqMoi = lichSuDayDu[idx];
-            if (kqMoi !== 'TIE' && duDoanChoIndex === (lichSuBP.length - soLuongMoi + i)) {
-                if (huongDuDoan === kqMoi) soWin++; else soLose++;
-                themVaoLichSuHienThi('#' + (idx + 1), huongDuDoan, kqMoi);
-            } else if (kqMoi === 'TIE') soTie++;
+    const API_URL = 'https://bcr-qlsb.onrender.com/api/analyze';
+    const SO_O_ROAD = 16;
+    const CIRCUMFERENCE = 2 * Math.PI * 92;
+
+    let allData = {};
+    let currentTable = null;
+    let lichSuBP = [];
+    let lichSuDayDu = [];
+    let lastLength = 0;
+    let huongDuDoan = null, duDoanChoIndex = null;
+    let soWin = 0, soLose = 0, soTie = 0;
+    let lichSuDuDoanHienThi = [];
+    let apiFailedCount = 0;
+
+    const statusLineEl = document.getElementById('statusLine');
+    const statusTextEl = document.getElementById('statusText');
+    const statusLineInsideEl = document.getElementById('statusLineInside');
+    const winCountEl = document.getElementById('winCount');
+    const loseCountEl = document.getElementById('loseCount');
+    const tieCountEl = document.getElementById('tieCount');
+    const roadRowEl = document.getElementById('roadRow');
+    const historyPanelEl = document.getElementById('historyPanel');
+    const widgetTableNameEl = document.getElementById('widgetTableName');
+    const boxWinEl = document.getElementById('boxWin');
+    const boxLoseEl = document.getElementById('boxLose');
+    const boxTieEl = document.getElementById('boxTie');
+    const heroDotWrapEl = document.getElementById('heroDotWrap');
+    const predictDotEl = document.getElementById('predictDot');
+    const progressCircleEl = document.getElementById('progressCircle');
+    const fabPctEl = document.getElementById('fabPct');
+    const fabLabelEl = document.getElementById('fabLabel');
+    const fabBcr = document.getElementById('fabBcr');
+    const predictBubbleEl = document.getElementById('predictBubble');
+    const predictBubbleTextEl = document.getElementById('predictBubbleText');
+    let bubbleTimeoutId = null;
+
+    [boxWinEl, boxLoseEl, boxTieEl].forEach(el => {
+        el.addEventListener('pointerdown', e => { e.stopPropagation(); animateWlBox(el); });
+    });
+    boxWinEl.addEventListener('pointerdown', kichHoatChayTo);
+    boxLoseEl.addEventListener('pointerdown', kichHoatMuaTo);
+    taoMuaRoiNen();
+
+    heroDotWrapEl.addEventListener('pointerdown', e => {
+        e.stopPropagation();
+        heroDotWrapEl.classList.add('fire');
+        for(let i = 0; i < 20; i++) {
+            const p = document.createElement('div'); p.className = 'fire-particle'; heroDotWrapEl.appendChild(p);
+            const angle = Math.random() * Math.PI * 2, dist = 60 + Math.random() * 60;
+            p.style.setProperty('--tx', Math.cos(angle) * dist + 'px');
+            p.style.setProperty('--ty', Math.sin(angle) * dist + 'px');
+            p.style.left = '50%'; p.style.top = '50%';
+            setTimeout(() => p.remove(), 800);
         }
-        capNhatWinLose();
-    }
-    veBeadRoad(roadRowEl, lichSuDayDu);
-    if (tableData.predict) {
-        window._confidenceHienTai = tableData.confidence;
-        capNhatVongTron(tableData.predict);
-        huongDuDoan = tableData.predict; duDoanChoIndex = lichSuBP.length;
-        if (tableData.advice) statusLineEl.textContent = tableData.advice;
-    }
-    statusLineEl.textContent = 'Ván #' + (arrDayDu.length + 1) + ' (kế tiếp)';
-}
+        setTimeout(() => heroDotWrapEl.classList.remove('fire'), 800);
+    });
 
-const closeBtn = document.getElementById('closeBtn');
-const changeTableBtn = document.getElementById('changeTableBtn');
-closeBtn.addEventListener('click', e => { e.stopPropagation(); document.getElementById('predictScreenWrap').classList.remove('show'); document.getElementById('tableListScreen').style.display = 'flex'; veDanhSachBan(); });
-changeTableBtn.addEventListener('click', e => { e.stopPropagation(); document.getElementById('predictScreenWrap').classList.remove('show'); document.getElementById('tableListScreen').style.display = 'flex'; veDanhSachBan(); });
+    function capNhatViTriBongBong() {
+        if (!predictBubbleEl.classList.contains('show')) return;
+        const rect = fabBcr.getBoundingClientRect();
+        predictBubbleEl.style.top = (rect.bottom + 8) + 'px';
+        predictBubbleEl.style.left = Math.max(4, rect.left - 40) + 'px';
+        predictBubbleEl.style.right = 'auto';
+    }
+    function hienBongBongDuDoan(soVan, huong, phanTram) {
+        const laPlayer = huong === 'PLAYER';
+        predictBubbleEl.classList.remove('banker', 'player');
+        predictBubbleEl.classList.add(laPlayer ? 'player' : 'banker');
+        predictBubbleTextEl.textContent = `DỰ ĐOÁN #${soVan} ${laPlayer ? 'CON' : 'CÁI'} ${phanTram}%`;
+        predictBubbleEl.classList.add('show');
+        capNhatViTriBongBong();
+        clearTimeout(bubbleTimeoutId);
+        bubbleTimeoutId = setTimeout(() => predictBubbleEl.classList.remove('show'), 10000);
+    }
+    function capNhatVongTron(huong, patternText, conf) {
+        heroDotWrapEl.classList.remove('active');
+        fabBcr.classList.remove('banker', 'player');
+        predictDotEl.classList.remove('banker', 'player');
+        if (!huong) {
+            fabPctEl.textContent = '--%'; fabLabelEl.textContent = 'CHỜ';
+            predictDotEl.textContent = '?'; statusTextEl.textContent = 'Đang phân tích...';
+            statusLineInsideEl.textContent = '';
+            progressCircleEl.style.strokeDashoffset = CIRCUMFERENCE;
+            return;
+        }
+        const laPlayer = huong === 'PLAYER';
+        progressCircleEl.style.strokeDashoffset = CIRCUMFERENCE - (conf / 100) * CIRCUMFERENCE;
+        fabBcr.classList.add(laPlayer ? 'player' : 'banker');
+        fabPctEl.textContent = conf + '%'; fabLabelEl.textContent = laPlayer ? 'CON' : 'CÁI';
+        predictDotEl.classList.add(laPlayer ? 'player' : 'banker');
+        predictDotEl.textContent = laPlayer ? 'P' : 'B';
+        statusTextEl.textContent = patternText || (laPlayer ? 'CON (PLAYER)' : 'CÁI (BANKER)');
+        statusLineInsideEl.textContent = 'Độ tin cậy: ' + conf + '%';
+    }
+    function capNhatWinLose() {
+        winCountEl.textContent = soWin; loseCountEl.textContent = soLose; tieCountEl.textContent = soTie;
+    }
+    function themVaoLichSuHienThi(nhan, duDoan, ketQua) {
+        lichSuDuDoanHienThi.push({ nhan, duDoan, ketQua, dung: duDoan === ketQua });
+        if (lichSuDuDoanHienThi.length > 30) lichSuDuDoanHienThi.shift();
+        veLichSu();
+        saveLocalData(currentTable, { win: soWin, lose: soLose, tie: soTie, history: lichSuDuDoanHienThi });
+    }
+    function veLichSu() {
+        if (lichSuDuDoanHienThi.length === 0) {
+            historyPanelEl.innerHTML = '<div class="history-empty">Chưa có lịch sử</div>'; return;
+        }
+        historyPanelEl.innerHTML = [...lichSuDuDoanHienThi].reverse().map(h => `
+            <div class="history-row ${h.dung ? 'win' : 'lose'}">
+                <span class="h-sid">${h.nhan}</span>
+                <span>${h.dung ? '✓' : '✗'} ${h.ketQua === 'BANKER' ? 'Banker' : 'Player'}</span>
+            </div>
+        `).join('');
+    }
+    function veBangCau(containerEl, arrDayDu) {
+        containerEl.innerHTML = '';
+        arrDayDu.slice(-SO_O_ROAD).forEach(kq => {
+            const dot = document.createElement('div');
+            const cls = kq === 'BANKER' ? 'banker' : kq === 'PLAYER' ? 'player' : 'tie';
+            dot.className = 'mini-dot ' + cls;
+            dot.textContent = kq === 'BANKER' ? 'B' : (kq === 'PLAYER' ? 'P' : 'H');
+            containerEl.appendChild(dot);
+        });
+    }
+    function veBeadRoad(containerEl, arrDayDu) {
+        containerEl.innerHTML = '';
+        const SO_HANG = 6;
+        const oLuoi = [];
+        arrDayDu.forEach(kq => {
+            if (kq === 'TIE') { if (oLuoi.length > 0) oLuoi[oLuoi.length - 1].soTieDeLen++; }
+            else oLuoi.push({ ketQua: kq, soTieDeLen: 0 });
+        });
+        const viTri = [];
+        let cot = 0, hang = 0, mauTruoc = null;
+        oLuoi.forEach(o => {
+            if (mauTruoc === null) { cot = 0; hang = 0; }
+            else if (o.ketQua === mauTruoc) { if (hang < SO_HANG - 1) hang++; else cot++; }
+            else { cot++; hang = 0; }
+            viTri.push({ ...o, cot, hang }); mauTruoc = o.ketQua;
+        });
+        const soCotToiDa = viTri.length > 0 ? viTri[viTri.length - 1].cot + 1 : 1;
+        containerEl.style.gridTemplateColumns = `repeat(${Math.max(1, soCotToiDa)}, 24px)`;
+        viTri.forEach((o, i) => {
+            const cell = document.createElement('div');
+            cell.className = 'bead-cell ' + (o.ketQua === 'BANKER' ? 'banker' : 'player');
+            cell.style.gridColumn = (o.cot + 1); cell.style.gridRow = (o.hang + 1);
+            if (i === viTri.length - 1) cell.classList.add('moi-nhat');
+            const letter = document.createElement('span'); letter.className = 'cell-letter';
+            letter.textContent = o.ketQua === 'BANKER' ? 'B' : 'P'; cell.appendChild(letter);
+            if (o.soTieDeLen > 0) {
+                const badge = document.createElement('span'); badge.className = 'tie-badge';
+                badge.textContent = o.soTieDeLen > 1 ? o.soTieDeLen : 'H';
+                cell.appendChild(badge);
+            }
+            containerEl.appendChild(cell);
+        });
+    }
+    function xuLyChuoiKetQua(ketQuaStr) {
+        return ketQuaStr.replace(/[^PBT]/g, '').split('').map(c => c === 'B' ? 'BANKER' : c === 'P' ? 'PLAYER' : 'TIE');
+    }
 
-fetchData();
-setInterval(fetchData, 3500);
+    const tlsScrollEl = document.getElementById('tlsScroll');
+    const tlsEmptyMsgEl = document.getElementById('tlsEmptyMsg');
+
+    function soSanhTuNhien(a, b) {
+        const taA = a.match(/^([A-Za-z]*)(\d*)/), taB = b.match(/^([A-Za-z]*)(\d*)/);
+        const chuA = taA[1], soA = parseInt(taA[2] || '0', 10);
+        const chuB = taB[1], soB = parseInt(taB[2] || '0', 10);
+        if (chuA !== chuB) return chuA.localeCompare(chuB);
+        return soA - soB;
+    }
+    function veDanhSachBan() {
+        const tenBans = Object.keys(allData).sort(soSanhTuNhien);
+        if (tenBans.length === 0) {
+            tlsScrollEl.innerHTML = ''; tlsScrollEl.appendChild(tlsEmptyMsgEl);
+            tlsEmptyMsgEl.textContent = 'Chưa có bàn nào đang chạy, đang thử lại...';
+            return;
+        }
+        tlsScrollEl.innerHTML = '';
+        tenBans.forEach(ten => {
+            const ketQuaStr = (allData[ten] && allData[ten].ket_qua) || '';
+            const arr = xuLyChuoiKetQua(ketQuaStr);
+            const soB = arr.filter(x => x === 'BANKER').length;
+            const soP = arr.filter(x => x === 'PLAYER').length;
+            const soT = arr.filter(x => x === 'TIE').length;
+            const card = document.createElement('div'); card.className = 'table-card';
+            card.innerHTML = `
+                <div class="table-card-top">
+                    <span class="table-card-name">BÀN ${ten}</span>
+                    <span class="table-card-stats">
+                        <span class="st-b">B ${soB}</span><span class="st-p">P ${soP}</span><span class="st-t">H ${soT}</span>
+                    </span>
+                </div>
+                <div class="mini-road" id="miniRoad_${ten}"></div>
+            `;
+            card.addEventListener('click', () => chonBan(ten));
+            tlsScrollEl.appendChild(card);
+            const miniRoadEl = card.querySelector(`#miniRoad_${ten}`);
+            if (arr.length === 0) miniRoadEl.innerHTML = '<span class="table-card-empty">Chưa có cầu</span>';
+            else veBangCau(miniRoadEl, arr);
+        });
+    }
+    function chonBan(ten) {
+        currentTable = ten; widgetTableNameEl.textContent = 'BÀN ' + currentTable;
+        lichSuBP = []; lichSuDayDu = []; lastLength = 0; huongDuDoan = null; duDoanChoIndex = null;
+        const localData = getLocalData(currentTable);
+        soWin = localData.win || 0; soLose = localData.lose || 0; soTie = localData.tie || 0;
+        lichSuDuDoanHienThi = localData.history || [];
+        capNhatWinLose(); veLichSu(); capNhatVongTron(null, '', 0);
+        statusTextEl.textContent = 'Đang phân tích...';
+        tableListScreenEl.style.display = 'none';
+        predictScreenWrapEl.classList.add('show');
+        fabBcr.classList.add('show');
+        if (allData[currentTable]) xuLyDuLieuBan();
+    }
+
+    async function fetchData() {
+        try {
+            const controller = new AbortController();
+            const timeoutId = setTimeout(() => controller.abort(), 15000);
+
+            const res = await fetch(API_URL, { signal: controller.signal });
+            clearTimeout(timeoutId);
+
+            if (!res.ok) throw new Error('HTTP ' + res.status);
+            const json = await res.json();
+
+            if (json && Array.isArray(json.result)) {
+                apiFailedCount = 0;
+                allData = {};
+                json.result.forEach(item => {
+                    if (!item || item.table == null) return;
+                    allData[String(item.table)] = {
+                        ket_qua: String(item.history || '').replace(/[^PBT]/g, '')
+                    };
+                });
+            } else {
+                throw new Error('Dữ liệu API không đúng cấu trúc');
+            }
+
+            if (document.getElementById('tableListScreen').style.display !== 'none') veDanhSachBan();
+            if (currentTable && allData[currentTable]) xuLyDuLieuBan();
+
+        } catch (err) {
+            apiFailedCount++;
+            tlsEmptyMsgEl.textContent = `⚠️ Lỗi kết nối API (Lần ${apiFailedCount}): ${err.message}. Đang thử lại...`;
+            if (apiFailedCount >= 3) {
+                tlsEmptyMsgEl.innerHTML = `⚠️ KHÔNG KẾT NỐI ĐƯỢC API!<br>Server có thể đang ngủ hoặc bị lỗi.<br>Vui lòng đợi 1 phút rồi F5 lại trang.`;
+            }
+            statusLineEl.textContent = 'Mất kết nối API! Đang thử lại...';
+            console.log('[BCR] Lỗi:', err);
+        }
+    }
+
+    function xuLyDuLieuBan() {
+        const tableData = allData[currentTable]; if (!tableData) return;
+        const ketQuaStr = tableData.ket_qua || '';
+        const arrDayDu = xuLyChuoiKetQua(ketQuaStr);
+        if (arrDayDu.length <= lastLength) return;
+
+        const soLuongMoi = arrDayDu.length - lastLength;
+        lastLength = arrDayDu.length;
+        lichSuDayDu = arrDayDu;
+        lichSuBP = arrDayDu.filter(x => x !== 'TIE');
+
+        if (huongDuDoan && duDoanChoIndex !== null) {
+            for (let i = 0; i < soLuongMoi; i++) {
+                const idx = lichSuDayDu.length - soLuongMoi + i;
+                const kqMoi = lichSuDayDu[idx];
+                if (kqMoi !== 'TIE' && duDoanChoIndex === (lichSuBP.length - soLuongMoi + i)) {
+                    if (huongDuDoan === kqMoi) soWin++; else soLose++;
+                    themVaoLichSuHienThi('#' + (idx + 1), huongDuDoan, kqMoi);
+                } else if (kqMoi === 'TIE') soTie++;
+            }
+            capNhatWinLose();
+        }
+
+        statusTextEl.textContent = 'Đã ra kết quả';
+        veBeadRoad(roadRowEl, lichSuDayDu);
+
+        const phanTich = phanTichMPDE(lichSuBP);
+        window._confidenceHienTai = phanTich.confidence;
+        capNhatVongTron(phanTich.predict, phanTich.pattern + ' · ' + phanTich.confidence + '%', phanTich.confidence);
+        huongDuDoan = phanTich.predict;
+        duDoanChoIndex = lichSuBP.length;
+        hienBongBongDuDoan(lichSuDayDu.length + 1, huongDuDoan, phanTich.confidence);
+        statusLineEl.textContent = 'Ván #' + (arrDayDu.length + 1) + ' (kế tiếp)';
+    }
+
+    const tableListScreenEl = document.getElementById('tableListScreen');
+    const predictScreenWrapEl = document.getElementById('predictScreenWrap');
+    const closeBtn = document.getElementById('closeBtn');
+    const changeTableBtn = document.getElementById('changeTableBtn');
+    const psTitleRow = document.getElementById('psTitleRow');
+
+    (function ganSuKienFab() {
+        let isDragging = false, daKeoDu = false, startX, startY, startLeft, startTop;
+        fabBcr.style.touchAction = 'none';
+        fabBcr.addEventListener('pointerdown', (e) => {
+            isDragging = true; daKeoDu = false; startX = e.clientX; startY = e.clientY;
+            const rect = fabBcr.getBoundingClientRect(); startLeft = rect.left; startTop = rect.top;
+            fabBcr.setPointerCapture(e.pointerId);
+        });
+        fabBcr.addEventListener('pointermove', (e) => {
+            if (!isDragging) return;
+            const dx = e.clientX - startX, dy = e.clientY - startY;
+            if (Math.abs(dx) > 6 || Math.abs(dy) > 6) daKeoDu = true;
+            if (daKeoDu) {
+                fabBcr.style.left = (startLeft + dx) + 'px'; fabBcr.style.top = (startTop + dy) + 'px';
+                fabBcr.style.right = 'auto'; capNhatViTriBongBong();
+            }
+        });
+        fabBcr.addEventListener('pointerup', () => {
+            isDragging = false;
+            if (!daKeoDu) {
+                if (currentTable) predictScreenWrapEl.classList.add('show');
+                else { tableListScreenEl.style.display = 'flex'; veDanhSachBan(); }
+            }
+        });
+        fabBcr.addEventListener('pointercancel', () => { isDragging = false; });
+    })();
+
+    closeBtn.addEventListener('click', e => {
+        e.stopPropagation(); predictScreenWrapEl.classList.remove('show');
+        tableListScreenEl.style.display = 'flex'; veDanhSachBan();
+    });
+    changeTableBtn.addEventListener('click', e => {
+        e.stopPropagation(); predictScreenWrapEl.classList.remove('show');
+        tableListScreenEl.style.display = 'flex'; veDanhSachBan();
+    });
+
+    (function ganKeoTha() {
+        let isDragging = false, startX, startY, startLeft, startTop;
+        psTitleRow.style.touchAction = 'none';
+        psTitleRow.addEventListener('pointerdown', e => {
+            if (e.target.closest('.ps-close-btn') || e.target.closest('.ps-change-table-btn')) return;
+            isDragging = true; startX = e.clientX; startY = e.clientY;
+            const rect = predictScreenWrapEl.getBoundingClientRect();
+            startLeft = rect.left; startTop = rect.top; psTitleRow.setPointerCapture(e.pointerId);
+        });
+        psTitleRow.addEventListener('pointermove', e => {
+            if (!isDragging) return;
+            const dx = e.clientX - startX, dy = e.clientY - startY;
+            predictScreenWrapEl.style.left = (startLeft + dx) + 'px'; predictScreenWrapEl.style.top = (startTop + dy) + 'px';
+            predictScreenWrapEl.style.right = 'auto';
+        });
+        const ketThuc = () => { isDragging = false; };
+        psTitleRow.addEventListener('pointerup', ketThuc); psTitleRow.addEventListener('pointercancel', ketThuc);
+    })();
+
+    fetchData();
+    setInterval(fetchData, 3500);
 </script>
 
-<script>
+<script id="htho-key-lock-script">
 (function(){
   'use strict';
   const SUPABASE_URL = 'https://cvcpbugxgwkmeecuhlpm.supabase.co';
@@ -434,18 +886,18 @@ setInterval(fetchData, 3500);
   const input = document.getElementById('hthoKeyInput');
   const btn = document.getElementById('hthoKeyBtn');
   const msg = document.getElementById('hthoKeyMsg');
-  let currentKey = '', checkTimer = null;
+  let currentKey = '';
+  let checkTimer = null;
 
   function getDeviceId(){
     let id = localStorage.getItem(DEVICE_STORAGE);
     if (!id) {
       id = (crypto && crypto.randomUUID) ? crypto.randomUUID() : ('htho-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2));
-      localStorage.setItem(DEVICE_STORAGE, id);
+      localStorage.setItem(DEVICE_STORAGE,id);
     }
     return id;
   }
   function setMessage(text, ok){ msg.textContent = text || ''; msg.style.color = ok ? '#00e5ff' : '#ff3b3b'; }
-
   async function validate(key, silent){
     key = String(key || '').trim().toUpperCase();
     if (!key) { if(!silent) setMessage('Vui lòng nhập KEY.'); return false; }
@@ -455,40 +907,35 @@ setInterval(fetchData, 3500);
       const r = await fetch(RPC_URL, {
         method:'POST',
         headers:{ 'Content-Type':'application/json', 'apikey':SUPABASE_ANON_KEY },
-        body:JSON.stringify({ p_key:key, p_device_id:getDeviceId() })
+        body:JSON.stringify({p_key:key,p_device_id:getDeviceId()})
       });
       let data = null; try { data = await r.json(); } catch(e) {}
-      if (!r.ok) throw new Error((data && (data.message || data.error)) || ('HTTP '+r.status));
+      if (!r.ok) throw new Error(data && (data.message || data.error) || ('HTTP '+r.status));
       const row = Array.isArray(data) ? data[0] : data;
-      if (!row || row.ok !== true) { if(!silent) setMessage((row && row.message) ? row.message : 'KEY không hợp lệ.'); return false; }
-      currentKey = key; localStorage.setItem(KEY_STORAGE, key);
+      if (!row || row.ok !== true) { if(!silent) setMessage(row && row.message ? row.message : 'KEY không hợp lệ.'); return false; }
+      currentKey = key; localStorage.setItem(KEY_STORAGE,key);
       gate.style.display='none'; document.body.classList.remove('hthoLocked');
-      if(!silent) setMessage('KEY hợp lệ.', true);
-      return true;
+      if(!silent) setMessage('KEY hợp lệ.', true); return true;
     } catch(e) {
-      if(!silent) setMessage('Không kết nối được máy chủ KEY. Thử lại.');
-      return false;
+      if(!silent) setMessage('Không kết nối được máy chủ KEY. Thử lại.'); return false;
     } finally { btn.disabled = false; }
   }
-
   function lock(reason){
     gate.style.display='flex'; document.body.classList.add('hthoLocked');
-    setMessage(reason || 'KEY không còn hợp lệ.');
-    input.value=''; currentKey=''; localStorage.removeItem(KEY_STORAGE); input.focus();
+    setMessage(reason || 'KEY không còn hợp lệ.'); input.value=''; currentKey='';
+    localStorage.removeItem(KEY_STORAGE); input.focus();
   }
-
   btn.addEventListener('click', function(){ validate(input.value,false); });
   input.addEventListener('keydown', function(e){ if(e.key==='Enter') validate(input.value,false); });
-
   const saved = localStorage.getItem(KEY_STORAGE);
-  if(saved) input.value = saved;
+  if(saved) input.value=saved;
   validate(saved || '', true).then(ok=>{
     if(!ok) { gate.style.display='flex'; document.body.classList.add('hthoLocked'); if(!saved) setMessage('Nhập KEY để tiếp tục.'); input.focus(); }
-    else { checkTimer = setInterval(async()=>{ const good = await validate(currentKey, true); if(!good) lock('KEY đã hết hạn hoặc bị khóa.'); }, 60000); }
+    else { checkTimer=setInterval(async()=>{ const good=await validate(currentKey,true); if(!good) lock('KEY đã hết hạn, bị khóa hoặc không còn tồn tại.'); },60000); }
   });
 
   // ============================================================
-  // LẤY KEY ĐÃ CẤP TỪ ADMIN + HIỆN NGAY TRONG KHUNG KEY TOOL
+  // LẤY KEY ADMIN ĐÃ CẤP CHO TÀI KHOẢN + HIỆN NGAY TRONG KHUNG KEY
   // ============================================================
   let lastShownKey = null;
 
@@ -512,11 +959,9 @@ setInterval(fetchData, 3500);
         const box = document.getElementById('assignedKeyBox');
         const detail = document.getElementById('assignedKeyDetail');
 
-        // Hiện khung thông báo màu xanh ngay trên ô nhập KEY
         box.style.display = 'block';
         box.innerHTML = `🎁 BẠN ĐÃ ĐƯỢC CẤP KEY ${durText ? '(' + durText + ')' : ''}!<br><span style="font-size:0.95rem;">(Nhấn vào đây để xem KEY)</span>`;
 
-        // Khi bấm vào khung xanh -> xổ ra key chi tiết để sao chép
         box.onclick = () => {
           box.style.display = 'none';
           detail.style.display = 'block';
