@@ -205,7 +205,6 @@ document.getElementById('userLabel').textContent = '👤 ' + (sessionStorage.get
   <div id="hthoKeyCard">
     <h2>🔐 KEY TOOL</h2>
 
-    <!-- Khung thông báo cấp key -->
     <div id="assignedKeyBox">
       🎁 BẠN ĐÃ ĐƯỢC CẤP KEY!<br>
       <span style="font-size:0.95rem;">(Nhấn vào đây để xem KEY của bạn)</span>
@@ -915,7 +914,7 @@ document.getElementById('userLabel').textContent = '👤 ' + (sessionStorage.get
       const row = Array.isArray(data) ? data[0] : data;
       if (!row || row.ok !== true) { if(!silent) setMessage(row && row.message ? row.message : 'KEY không hợp lệ.'); return false; }
       currentKey = key;
-      // LƯU KEY VÀO THIẾT BỊ (localStorage) ĐỂ LẦN SAU KHÔNG CẦN NHẬP LẠI
+      // LƯU KEY VÀO THIẾT BỊ ĐỂ LẦN SAU KHÔNG CẦN NHẬP LẠI
       localStorage.setItem(KEY_STORAGE, key);
       gate.style.display='none'; document.body.classList.remove('hthoLocked');
       if(!silent) setMessage('KEY hợp lệ.', true);
@@ -929,7 +928,7 @@ document.getElementById('userLabel').textContent = '👤 ' + (sessionStorage.get
   function lock(reason){
     gate.style.display='flex'; document.body.classList.add('hthoLocked');
     setMessage(reason || 'KEY không còn hợp lệ.');
-    // XÓA KEY ĐÃ LƯU KHI BỊ KHÓA/THU HỒI/HẾT HẠN
+    // XÓA KEY ĐÃ LƯU KHI BỊ KHÓA / THU HỒI / HẾT HẠN
     input.value=''; currentKey=''; localStorage.removeItem(KEY_STORAGE); input.focus();
   }
 
