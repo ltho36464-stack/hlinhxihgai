@@ -1,0 +1,452 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>lehuuthoo BACCARAT</title>
+    <style>
+        @property --led-angle { syntax: '<angle>'; initial-value: 0deg; inherits: false; }
+        @keyframes ledRunBorder { 0% { --led-angle: 0deg; } 100% { --led-angle: 360deg; } }
+        @keyframes fireFlicker { 0%,100%{opacity:.9;transform:scale(1)} 50%{opacity:.85;transform:scale(.95)} }
+        @keyframes fireRotate { 0%{transform:rotate(0)} 100%{transform:rotate(360deg)} }
+        @keyframes rainFall { 0%{transform:translateY(-20px);opacity:1} 100%{transform:translateY(100px);opacity:0} }
+        @keyframes spinSlow { 0%{transform:rotate(0)} 100%{transform:rotate(360deg)} }
+        @keyframes bubblePulse { 0%,100%{opacity:.75} 50%{opacity:1} }
+        @keyframes cardIn { from{opacity:0;transform:scale(.94)} to{opacity:1;transform:scale(1)} }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-tap-highlight-color: transparent; }
+        html, body { width: 100%; height: 100%; font-family: 'VT323', monospace; background: #0b0f14; overflow: hidden; }
+        body.light-theme { background: #f0f4f8; }
+
+        .theme-toggle-btn { position: fixed; top: 12px; right: 12px; width: 40px; height: 40px; background: rgba(255,255,255,0.1); border: 2px solid rgba(255,255,255,0.2); color: #fff; font-size: 1.2rem; display: flex; align-items: center; justify-content: center; cursor: pointer; z-index: 99999; }
+        body.light-theme .theme-toggle-btn { background: rgba(0,0,0,0.1); border-color: rgba(0,0,0,0.2); color: #333; }
+
+        #userLabel { position: fixed; top: 4px; left: 4px; z-index: 999999; color: #ffb44d; font-family: 'VT323', monospace; font-size: 14px; background: rgba(0,0,0,0.7); padding: 4px 10px; border: 1px solid #ffb44d; pointer-events: none; }
+
+        .table-list-screen { position: fixed; inset: 0; z-index: 10000; background: #0b0f14; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 10px; }
+        body.light-theme .table-list-screen { background: #f0f4f8; }
+        .tls-inner { width: 100%; max-width: 440px; height: 94vh; background: #0b0f14; border: 3px solid #4169e1; display: flex; flex-direction: column; overflow: hidden; box-shadow: 8px 8px 0 #1e3a8a; }
+        body.light-theme .tls-inner { background: #fff; border-color: #0f172a; box-shadow: 8px 8px 0 #cbd5e1; }
+        .tls-header { padding: 14px 12px 10px; text-align: center; border-bottom: 2px dashed rgba(255,255,255,0.1); }
+        .tls-header h2 { font-size: 1.8rem; color: #00e5ff; margin-bottom: 4px; text-transform: uppercase; }
+        .tls-header p { font-size: 1rem; color: rgba(255,255,255,0.5); }
+        .tls-scroll { flex: 1; overflow-y: auto; padding: 10px 12px 14px; }
+        .table-card { background: #1a2332; border: 2px solid #4169e1; padding: 10px 12px; margin-bottom: 10px; cursor: pointer; box-shadow: 4px 4px 0 #1e3a8a; }
+        body.light-theme .table-card { background: #fff; border-color: #0f172a; box-shadow: 4px 4px 0 #cbd5e1; }
+        .table-card:active { transform: translate(4px,4px); box-shadow: none; }
+        .table-card-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+        .table-card-name { font-size: 1.2rem; color: #00e5ff; }
+        .table-card-stats { font-size: 1rem; color: rgba(255,255,255,0.6); font-weight: 700; }
+        .mini-road { display: flex; flex-wrap: wrap; gap: 4px; max-height: 60px; overflow: hidden; }
+        .mini-dot { width: 24px; height: 24px; display: flex; align-items: center; justify-content: center; font-size: 1rem; font-weight: 700; border: 2px solid transparent; }
+        .mini-dot.banker { border-color: #ff3b3b; color: #ff6b6b; background: rgba(255,59,59,0.1); }
+        .mini-dot.player { border-color: #3bb4ff; color: #6bb8ff; background: rgba(59,180,255,0.1); }
+        .mini-dot.tie { border-color: #ffb44d; color: #ffb44d; background: rgba(255,180,77,0.1); }
+        .table-card-empty { font-size: 1rem; color: rgba(255,255,255,0.3); }
+        .tls-empty-msg { text-align: center; color: rgba(255,255,255,0.4); font-size: 1.2rem; padding: 30px 0; }
+
+        .fab { position: fixed; top: 18px; right: 60px; width: 50px; height: 50px; display: none; flex-direction: column; align-items: center; justify-content: center; background: #0b0f14; border: 2px solid #ff8a00; color: #ff8a00; cursor: grab; z-index: 9999; touch-action: none; }
+        .fab.show { display: flex; }
+        .fab.banker { border-color: #ff3b3b; color: #ff3b3b; }
+        .fab.player { border-color: #3bb4ff; color: #3bb4ff; }
+        .fab-pct { font-size: 1.2rem; font-weight: 700; }
+        .fab-label { font-size: 0.8rem; font-weight: 700; }
+
+        .predict-screen-wrap { display: none; position: fixed; inset: 0; z-index: 9998; padding: 2px; background: #0b0f14; border: 2px solid #4169e1; }
+        .predict-screen-wrap.show { display: block; }
+        .predict-screen { width: 100%; height: 100%; overflow-y: auto; display: flex; flex-direction: column; padding-bottom: 10px; background: #0b0f14; }
+        .ps-title-row { display: flex; align-items: center; justify-content: space-between; padding: 10px 12px; background: #1a2332; border-bottom: 2px solid #4169e1; }
+        .ps-title { font-size: 1.3rem; color: #00e5ff; }
+        .ps-status-line { font-size: 1rem; color: rgba(255,255,255,0.6); }
+        .ps-title-actions { display: flex; gap: 6px; }
+        .ps-change-table-btn, .ps-close-btn { background: #0b0f14; border: 2px solid #4169e1; color: #00e5ff; padding: 4px 8px; font-weight: 700; cursor: pointer; }
+        .ps-close-btn { background: #ff3b3b; border-color: #b91c1c; color: #fff; width: 30px; height: 30px; }
+        .ps-body { padding: 20px 12px 0; flex: 1; display: flex; flex-direction: column; align-items: center; }
+
+        .hero-predict { background: #1a2332; border: 3px solid #4169e1; padding: 30px 20px; margin-bottom: 20px; display: flex; flex-direction: column; align-items: center; justify-content: center; width: 100%; max-width: 320px; box-shadow: 6px 6px 0 #1e3a8a; }
+        .hero-dot-container { position: relative; width: 200px; height: 200px; display: flex; align-items: center; justify-content: center; }
+        .hero-dot-inner { position: relative; width: 160px; height: 160px; border-radius: 50%; background: #0b0f14; z-index: 2; display: flex; align-items: center; justify-content: center; border: 2px solid rgba(255,255,255,0.1); }
+        .spin-letter { font-size: 6rem; font-weight: 700; color: #fff; animation: spinSlow 8s linear infinite; }
+        .spin-letter.banker { color: #ff5c5c; text-shadow: 0 0 20px #ff0000; }
+        .spin-letter.player { color: #5ec4ff; text-shadow: 0 0 20px #0055ff; }
+        .status-pattern { font-size: 1.3rem; color: #00e5ff; text-align: center; margin-top: 12px; }
+        .status-conf { font-size: 1rem; color: rgba(255,255,255,0.6); text-align: center; }
+
+        .wl-row { display: flex; gap: 8px; margin-bottom: 20px; width: 100%; max-width: 320px; }
+        .wl-item { flex: 1; padding: 10px 0; text-align: center; border: 2px solid transparent; font-weight: 700; position: relative; overflow: hidden; }
+        .wl-item b { font-size: 1.5rem; display: block; }
+        .wl-win { color: #ffb44d; background: #1a2332; border-color: #ff8a00; box-shadow: 4px 4px 0 #b45309; }
+        .wl-lose { color: #a0a0a0; background: #1a2332; border-color: #6b7280; box-shadow: 4px 4px 0 #374151; }
+        .wl-tie { color: #6bffa0; background: #1a2332; border-color: #22c55e; box-shadow: 4px 4px 0 #166534; }
+
+        .detail-section { margin-bottom: 16px; width: 100%; }
+        .detail-title { font-size: 1.1rem; color: #00e5ff; margin-bottom: 8px; }
+        .bead-road-scroll { width: 100%; overflow-x: auto; padding-bottom: 6px; }
+        .bead-road { display: grid; grid-template-rows: repeat(6, auto); gap: 2px; background: #1a2332; border: 2px solid #4169e1; padding: 4px; width: max-content; min-width: 100%; }
+        .bead-cell { width: 24px; height: 24px; display: flex; align-items: center; justify-content: center; border: 2px solid transparent; font-size: 1rem; font-weight: 700; position: relative; }
+        .bead-cell.banker { border-color: #ff3b3b; color: #ff6b6b; }
+        .bead-cell.player { border-color: #3bb4ff; color: #6bb8ff; }
+        .bead-cell .tie-badge { position: absolute; top: -4px; right: -4px; width: 12px; height: 12px; background: #22c55e; color: #fff; font-size: 0.6rem; display: flex; align-items: center; justify-content: center; }
+        .history-row { display: flex; justify-content: space-between; font-size: 1.1rem; padding: 6px 10px; margin-bottom: 4px; font-weight: 700; border: 2px solid transparent; }
+        .history-row.win { background: rgba(34,197,94,0.15); border-color: #22c55e; color: #4ade80; }
+        .history-row.lose { background: rgba(239,68,68,0.15); border-color: #ef4444; color: #f87171; }
+        .history-empty { text-align: center; color: rgba(255,255,255,0.4); font-size: 1rem; }
+
+        #hthoKeyGate { position: fixed; inset: 0; z-index: 2147483647; background: #0b0f14; display: flex; align-items: center; justify-content: center; padding: 20px; font-family: 'VT323', monospace; color: #fff; }
+        #hthoKeyCard { position: relative; width: min(360px,92vw); background: #0b0f14; border: 3px solid #4169e1; padding: 30px 24px; box-shadow: 8px 8px 0 #1e3a8a; }
+        #hthoKeyCard h2 { margin: 0 0 20px; font-size: 2rem; color: #00e5ff; text-transform: uppercase; border-bottom: 2px dashed #4169e1; padding-bottom: 10px; }
+        #hthoKeyInput { width: 100%; box-sizing: border-box; padding: 12px 14px; border: 2px solid #4169e1; background: #1a2332; color: #00e5ff; font-size: 1.5rem; font-family: 'VT323', monospace; outline: none; margin-bottom: 20px; }
+        #hthoKeyBtn { width: 100%; padding: 14px; border: 2px solid #4169e1; background: #4169e1; color: #fff; font-weight: 700; font-size: 1.4rem; font-family: 'VT323', monospace; cursor: pointer; box-shadow: 4px 4px 0 #1e3a8a; }
+        #hthoKeyMsg { min-height: 24px; margin-top: 15px; font-size: 1.2rem; color: #ff3b3b; text-align: center; }
+        #hthoKeyContact { display: block; text-align: center; margin-top: 25px; padding: 10px; color: #fff; background: #0b0f14; border: 2px solid #aeb8ca; text-decoration: none; font-size: 1.2rem; }
+        #hthoKeyBadge { margin-top: 30px; color: #4a5c7a; font-size: 1rem; text-align: center; text-transform: uppercase; }
+        body.hthoLocked { overflow: hidden; }
+    </style>
+    <link href="https://fonts.googleapis.com/css2?family=VT323&display=swap" rel="stylesheet">
+</head>
+<body class="hthoLocked">
+
+<script>
+if (!localStorage.getItem('htho_current_user')) {
+  window.location.href = 'login.html';
+}
+</script>
+
+<div id="userLabel"></div>
+<script>
+document.getElementById('userLabel').textContent = '👤 ' + (localStorage.getItem('htho_current_user') || 'Khách');
+</script>
+
+<div class="theme-toggle-btn" id="themeToggleBtn">🌙</div>
+
+<div id="hthoKeyGate" aria-modal="true" role="dialog">
+  <div id="hthoKeyCard">
+    <h2>🔐 KEY TOOL</h2>
+    <input id="hthoKeyInput" type="text" placeholder="HTHO-XXXXXXXX">
+    <button id="hthoKeyBtn" type="button">XÁC MINH</button>
+    <div id="hthoKeyMsg"></div>
+    <a id="hthoKeyContact" href="https://t.me/hlinh0" target="_blank">[ LIÊN HỆ MUA KEY: @hlinh0 ]</a>
+    <div id="hthoKeyBadge">Bảo vệ bởi HTHO SERVER</div>
+  </div>
+</div>
+
+<div class="table-list-screen" id="tableListScreen">
+    <div class="tls-inner">
+        <div class="tls-header">
+            <h2>lehuuthoo BACCARAT</h2>
+            <p>Chọn bàn để bắt đầu dự đoán</p>
+        </div>
+        <div class="tls-scroll" id="tlsScroll">
+            <div class="tls-empty-msg" id="tlsEmptyMsg">Đang tải danh sách bàn...</div>
+        </div>
+    </div>
+</div>
+
+<div class="fab" id="fabBcr">
+    <span class="fab-pct" id="fabPct">--%</span>
+    <span class="fab-label" id="fabLabel">CHỜ</span>
+</div>
+
+<div class="predict-screen-wrap" id="predictScreenWrap">
+<div class="predict-screen">
+    <div class="ps-title-row" id="psTitleRow">
+        <div>
+            <div class="ps-title" id="widgetTableName">BÀN --</div>
+            <div class="ps-status-line" id="statusLine">Đang tải...</div>
+        </div>
+        <div class="ps-title-actions">
+            <button class="ps-change-table-btn" id="changeTableBtn">Đổi bàn</button>
+            <button class="ps-close-btn" id="closeBtn">✕</button>
+        </div>
+    </div>
+    <div class="ps-body">
+        <div class="hero-predict">
+            <div class="hero-dot-container">
+                <div class="hero-dot-inner">
+                    <div class="spin-letter" id="predictDot">?</div>
+                </div>
+            </div>
+            <div class="status-pattern" id="statusText">Đang phân tích...</div>
+            <div class="status-conf" id="statusLineInside"></div>
+        </div>
+        <div class="wl-row">
+            <span class="wl-item wl-win" id="boxWin">WIN<b id="winCount">0</b></span>
+            <span class="wl-item wl-lose" id="boxLose">LOSE<b id="loseCount">0</b></span>
+            <span class="wl-item wl-tie" id="boxTie">TIE<b id="tieCount">0</b></span>
+        </div>
+        <div class="detail-section">
+            <div class="detail-title">Bead Road</div>
+            <div class="bead-road-scroll"><div class="bead-road" id="roadRow"></div></div>
+        </div>
+        <div class="detail-section">
+            <div class="detail-title">Lịch sử</div>
+            <div id="historyPanel"></div>
+        </div>
+    </div>
+</div>
+</div>
+
+<script>
+// THEME
+const THEME_KEY = 'htho_bcr_theme';
+const themeToggleBtn = document.getElementById('themeToggleBtn');
+function applyTheme(isLight) {
+    document.body.classList.toggle('light-theme', isLight);
+    themeToggleBtn.textContent = isLight ? '☀️' : '🌙';
+}
+if (localStorage.getItem(THEME_KEY) === 'light') applyTheme(true);
+themeToggleBtn.addEventListener('click', () => {
+    const isLight = document.body.classList.contains('light-theme');
+    applyTheme(!isLight);
+    localStorage.setItem(THEME_KEY, !isLight ? 'light' : 'dark');
+});
+
+function getLocalData(table) { try { return JSON.parse(localStorage.getItem('htho_bcr_' + table)) || { win:0, lose:0, tie:0, history:[] }; } catch(e) { return { win:0, lose:0, tie:0, history:[] }; } }
+function saveLocalData(table, data) { try { localStorage.setItem('htho_bcr_' + table, JSON.stringify(data)); } catch(e) {} }
+
+const API_URL = 'https://bcr-qlsb.onrender.com/api/analyze';
+const SO_O_ROAD = 16;
+
+let allData = {};
+let currentTable = null;
+let lichSuBP = [], lichSuDayDu = [], lastLength = 0;
+let huongDuDoan = null, duDoanChoIndex = null;
+let soWin = 0, soLose = 0, soTie = 0;
+let lichSuDuDoanHienThi = [];
+
+const statusLineEl = document.getElementById('statusLine');
+const statusTextEl = document.getElementById('statusText');
+const statusLineInsideEl = document.getElementById('statusLineInside');
+const winCountEl = document.getElementById('winCount');
+const loseCountEl = document.getElementById('loseCount');
+const tieCountEl = document.getElementById('tieCount');
+const roadRowEl = document.getElementById('roadRow');
+const historyPanelEl = document.getElementById('historyPanel');
+const widgetTableNameEl = document.getElementById('widgetTableName');
+const fabPctEl = document.getElementById('fabPct');
+const fabLabelEl = document.getElementById('fabLabel');
+const fabBcr = document.getElementById('fabBcr');
+const predictDotEl = document.getElementById('predictDot');
+
+function xuLyChuoiKetQua(ketQuaStr) {
+    return ketQuaStr.replace(/[^PBT]/g, '').split('').map(c => c === 'B' ? 'BANKER' : c === 'P' ? 'PLAYER' : 'TIE');
+}
+function soSanhTuNhien(a, b) {
+    const taA = a.match(/^([A-Za-z]*)(\d*)/), taB = b.match(/^([A-Za-z]*)(\d*)/);
+    const chuA = taA[1], soA = parseInt(taA[2] || '0', 10);
+    const chuB = taB[1], soB = parseInt(taB[2] || '0', 10);
+    if (chuA !== chuB) return chuA.localeCompare(chuB);
+    return soA - soB;
+}
+function capNhatWinLose() { winCountEl.textContent = soWin; loseCountEl.textContent = soLose; tieCountEl.textContent = soTie; }
+function themVaoLichSuHienThi(nhan, duDoan, ketQua) {
+    lichSuDuDoanHienThi.push({ nhan, duDoan, ketQua, dung: duDoan === ketQua });
+    if (lichSuDuDoanHienThi.length > 30) lichSuDuDoanHienThi.shift();
+    veLichSu();
+    saveLocalData(currentTable, { win: soWin, lose: soLose, tie: soTie, history: lichSuDuDoanHienThi });
+}
+function veLichSu() {
+    if (lichSuDuDoanHienThi.length === 0) { historyPanelEl.innerHTML = '<div class="history-empty">Chưa có lịch sử</div>'; return; }
+    historyPanelEl.innerHTML = [...lichSuDuDoanHienThi].reverse().map(h => `<div class="history-row ${h.dung?'win':'lose'}"><span>${h.nhan}</span><span>${h.dung?'✓':'✗'} ${h.ketQua === 'BANKER' ? 'Banker' : 'Player'}</span></div>`).join('');
+}
+function veBangCau(containerEl, arrDayDu) {
+    containerEl.innerHTML = '';
+    arrDayDu.slice(-SO_O_ROAD).forEach(kq => {
+        const dot = document.createElement('div');
+        dot.className = 'mini-dot ' + (kq === 'BANKER' ? 'banker' : kq === 'PLAYER' ? 'player' : 'tie');
+        dot.textContent = kq === 'BANKER' ? 'B' : (kq === 'PLAYER' ? 'P' : 'T');
+        containerEl.appendChild(dot);
+    });
+}
+function veBeadRoad(containerEl, arrDayDu) {
+    containerEl.innerHTML = '';
+    const SO_HANG = 6, oLuoi = [];
+    arrDayDu.forEach(kq => { if (kq === 'TIE') { if (oLuoi.length) oLuoi[oLuoi.length-1].soTieDeLen++; } else oLuoi.push({ ketQua: kq, soTieDeLen: 0 }); });
+    const viTri = []; let cot = 0, hang = 0, mauTruoc = null;
+    oLuoi.forEach(o => {
+        if (mauTruoc === null) { cot = 0; hang = 0; }
+        else if (o.ketQua === mauTruoc) { if (hang < SO_HANG - 1) hang++; else cot++; }
+        else { cot++; hang = 0; }
+        viTri.push({ ...o, cot, hang }); mauTruoc = o.ketQua;
+    });
+    containerEl.style.gridTemplateColumns = `repeat(${Math.max(1, (viTri.length?viTri[viTri.length-1].cot+1:1))}, 24px)`;
+    viTri.forEach((o, i) => {
+        const cell = document.createElement('div');
+        cell.className = 'bead-cell ' + (o.ketQua === 'BANKER' ? 'banker' : 'player');
+        cell.style.gridColumn = (o.cot + 1); cell.style.gridRow = (o.hang + 1);
+        cell.textContent = o.ketQua === 'BANKER' ? 'B' : 'P';
+        if (o.soTieDeLen > 0) { const badge = document.createElement('span'); badge.className = 'tie-badge'; badge.textContent = o.soTieDeLen > 1 ? o.soTieDeLen : 'T'; cell.appendChild(badge); }
+        containerEl.appendChild(cell);
+    });
+}
+
+const tlsScrollEl = document.getElementById('tlsScroll');
+const tlsEmptyMsgEl = document.getElementById('tlsEmptyMsg');
+
+function veDanhSachBan() {
+    const tenBans = Object.keys(allData).sort(soSanhTuNhien);
+    if (tenBans.length === 0) { tlsScrollEl.innerHTML = ''; tlsScrollEl.appendChild(tlsEmptyMsgEl); tlsEmptyMsgEl.textContent = 'Chưa có bàn nào đang chạy, đang thử lại...'; return; }
+    tlsScrollEl.innerHTML = '';
+    tenBans.forEach(ten => {
+        const arr = xuLyChuoiKetQua((allData[ten] && allData[ten].ket_qua) || '');
+        const soB = arr.filter(x => x === 'BANKER').length, soP = arr.filter(x => x === 'PLAYER').length, soT = arr.filter(x => x === 'TIE').length;
+        const card = document.createElement('div'); card.className = 'table-card';
+        card.innerHTML = `<div class="table-card-top"><span class="table-card-name">BÀN ${ten}</span><span class="table-card-stats">B ${soB} P ${soP} T ${soT}</span></div><div class="mini-road" id="miniRoad_${ten}"></div>`;
+        card.addEventListener('click', () => chonBan(ten));
+        tlsScrollEl.appendChild(card);
+        const miniRoadEl = card.querySelector(`#miniRoad_${ten}`);
+        if (arr.length === 0) miniRoadEl.innerHTML = '<span class="table-card-empty">Chưa có cầu</span>'; else veBangCau(miniRoadEl, arr);
+    });
+}
+
+function chonBan(ten) {
+    currentTable = ten; widgetTableNameEl.textContent = 'BÀN ' + currentTable;
+    lichSuBP = []; lichSuDayDu = []; lastLength = 0; huongDuDoan = null; duDoanChoIndex = null;
+    const localData = getLocalData(currentTable);
+    soWin = localData.win || 0; soLose = localData.lose || 0; soTie = localData.tie || 0;
+    lichSuDuDoanHienThi = localData.history || [];
+    capNhatWinLose(); veLichSu(); capNhatVongTron(null);
+    document.getElementById('tableListScreen').style.display = 'none';
+    document.getElementById('predictScreenWrap').classList.add('show');
+    fabBcr.classList.add('show');
+    if (allData[currentTable]) xuLyDuLieuBan();
+}
+
+function capNhatVongTron(huong) {
+    fabBcr.classList.remove('banker', 'player'); predictDotEl.classList.remove('banker', 'player');
+    if (!huong) { fabPctEl.textContent = '--%'; fabLabelEl.textContent = 'CHỜ'; predictDotEl.textContent = '?'; statusTextEl.textContent = 'Đang phân tích...'; statusLineInsideEl.textContent = ''; return; }
+    const laPlayer = huong === 'PLAYER', conf = window._confidenceHienTai || 50;
+    fabBcr.classList.add(laPlayer ? 'player' : 'banker'); fabPctEl.textContent = conf + '%'; fabLabelEl.textContent = laPlayer ? 'CON' : 'CÁI';
+    predictDotEl.classList.add(laPlayer ? 'player' : 'banker'); predictDotEl.textContent = laPlayer ? 'P' : 'B';
+    statusTextEl.textContent = laPlayer ? 'CON (PLAYER)' : 'CÁI (BANKER)'; statusLineInsideEl.textContent = 'Độ tin cậy: ' + conf + '%';
+}
+
+async function fetchData() {
+    try {
+        const res = await fetch(API_URL);
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        const json = await res.json();
+        if (json && Array.isArray(json.result)) {
+            allData = {};
+            json.result.forEach(item => {
+                if (!item || item.table == null) return;
+                allData[String(item.table)] = {
+                    ket_qua: String(item.history || '').replace(/[^PBT]/g, ''),
+                    predict: item.predict === 'P' ? 'PLAYER' : (item.predict === 'B' ? 'BANKER' : null),
+                    confidence: item.confidence || 50,
+                    pattern: item.pattern || 'Không rõ',
+                    advice: item.advice || ''
+                };
+            });
+        }
+        if (document.getElementById('tableListScreen').style.display !== 'none') veDanhSachBan();
+        if (currentTable && allData[currentTable]) xuLyDuLieuBan();
+    } catch (err) { console.error(err); }
+}
+
+function xuLyDuLieuBan() {
+    const tableData = allData[currentTable]; if (!tableData) return;
+    const arrDayDu = xuLyChuoiKetQua(tableData.ket_qua || '');
+    if (arrDayDu.length <= lastLength) return;
+    const soLuongMoi = arrDayDu.length - lastLength;
+    lastLength = arrDayDu.length; lichSuDayDu = arrDayDu; lichSuBP = arrDayDu.filter(x => x !== 'TIE');
+    if (huongDuDoan && duDoanChoIndex !== null) {
+        for (let i = 0; i < soLuongMoi; i++) {
+            const idx = lichSuDayDu.length - soLuongMoi + i, kqMoi = lichSuDayDu[idx];
+            if (kqMoi !== 'TIE' && duDoanChoIndex === (lichSuBP.length - soLuongMoi + i)) {
+                if (huongDuDoan === kqMoi) soWin++; else soLose++;
+                themVaoLichSuHienThi('#' + (idx + 1), huongDuDoan, kqMoi);
+            } else if (kqMoi === 'TIE') soTie++;
+        }
+        capNhatWinLose();
+    }
+    veBeadRoad(roadRowEl, lichSuDayDu);
+    if (tableData.predict) {
+        window._confidenceHienTai = tableData.confidence;
+        capNhatVongTron(tableData.predict);
+        huongDuDoan = tableData.predict; duDoanChoIndex = lichSuBP.length;
+        if (tableData.advice) statusLineEl.textContent = tableData.advice;
+    }
+    statusLineEl.textContent = 'Ván #' + (arrDayDu.length + 1) + ' (kế tiếp)';
+}
+
+const closeBtn = document.getElementById('closeBtn');
+const changeTableBtn = document.getElementById('changeTableBtn');
+closeBtn.addEventListener('click', e => { e.stopPropagation(); document.getElementById('predictScreenWrap').classList.remove('show'); document.getElementById('tableListScreen').style.display = 'flex'; veDanhSachBan(); });
+changeTableBtn.addEventListener('click', e => { e.stopPropagation(); document.getElementById('predictScreenWrap').classList.remove('show'); document.getElementById('tableListScreen').style.display = 'flex'; veDanhSachBan(); });
+
+fetchData();
+setInterval(fetchData, 3500);
+</script>
+
+<script>
+(function(){
+  'use strict';
+  const SUPABASE_URL = 'https://cvcpbugxgwkmeecuhlpm.supabase.co';
+  const SUPABASE_ANON_KEY = 'sb_publishable_RI9sSKanmg0zXVDNJMsGzQ_XYmR78H4';
+  const RPC_URL = SUPABASE_URL + '/rest/v1/rpc/validate_and_claim_key';
+  const DEVICE_STORAGE = 'htho_fly88_device_id_v1';
+  const KEY_STORAGE = 'htho_fly88_key_v1';
+
+  const gate = document.getElementById('hthoKeyGate');
+  const input = document.getElementById('hthoKeyInput');
+  const btn = document.getElementById('hthoKeyBtn');
+  const msg = document.getElementById('hthoKeyMsg');
+  let currentKey = '', checkTimer = null;
+
+  function getDeviceId(){
+    let id = localStorage.getItem(DEVICE_STORAGE);
+    if (!id) {
+      id = (crypto && crypto.randomUUID) ? crypto.randomUUID() : ('htho-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2));
+      localStorage.setItem(DEVICE_STORAGE, id);
+    }
+    return id;
+  }
+  function setMessage(text, ok){ msg.textContent = text || ''; msg.style.color = ok ? '#00e5ff' : '#ff3b3b'; }
+
+  async function validate(key, silent){
+    key = String(key || '').trim().toUpperCase();
+    if (!key) { if(!silent) setMessage('Vui lòng nhập KEY.'); return false; }
+    btn.disabled = true;
+    if(!silent) setMessage('Đang kiểm tra KEY...', true);
+    try {
+      const r = await fetch(RPC_URL, {
+        method:'POST',
+        headers:{ 'Content-Type':'application/json', 'apikey':SUPABASE_ANON_KEY, 'Authorization':'Bearer '+SUPABASE_ANON_KEY },
+        body:JSON.stringify({ p_key:key, p_device_id:getDeviceId() })
+      });
+      let data = null; try { data = await r.json(); } catch(e) {}
+      if (!r.ok) throw new Error((data && (data.message || data.error)) || ('HTTP '+r.status));
+      const row = Array.isArray(data) ? data[0] : data;
+      if (!row || row.ok !== true) { if(!silent) setMessage((row && row.message) ? row.message : 'KEY không hợp lệ.'); return false; }
+      currentKey = key; localStorage.setItem(KEY_STORAGE, key);
+      gate.style.display='none'; document.body.classList.remove('hthoLocked');
+      if(!silent) setMessage('KEY hợp lệ.', true);
+      return true;
+    } catch(e) {
+      if(!silent) setMessage('Không kết nối được máy chủ KEY. Thử lại.');
+      return false;
+    } finally { btn.disabled = false; }
+  }
+
+  function lock(reason){
+    gate.style.display='flex'; document.body.classList.add('hthoLocked');
+    setMessage(reason || 'KEY không còn hợp lệ.');
+    input.value=''; currentKey=''; localStorage.removeItem(KEY_STORAGE); input.focus();
+  }
+
+  btn.addEventListener('click', function(){ validate(input.value,false); });
+  input.addEventListener('keydown', function(e){ if(e.key==='Enter') validate(input.value,false); });
+
+  const saved = localStorage.getItem(KEY_STORAGE);
+  if(saved) input.value = saved;
+  validate(saved || '', true).then(ok=>{
+    if(!ok) { gate.style.display='flex'; document.body.classList.add('hthoLocked'); if(!saved) setMessage('Nhập KEY để tiếp tục.'); input.focus(); }
+    else { checkTimer = setInterval(async()=>{ const good = await validate(currentKey, true); if(!good) lock('KEY đã hết hạn hoặc bị khóa.'); }, 60000); }
+  });
+
+  window.__HTHO_KEY_AUTH__ = function(){ return gate.style.display === 'none' && !!currentKey; };
+})();
+</script>
+</body>
+</html>
