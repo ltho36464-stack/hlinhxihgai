@@ -23,6 +23,10 @@
 
         #userLabel { position: fixed; top: 4px; left: 4px; z-index: 999999; color: #ffb44d; font-family: 'VT323', monospace; font-size: 14px; background: rgba(0,0,0,0.7); padding: 4px 10px; border: 1px solid #ffb44d; pointer-events: none; }
 
+        #logoutBtn { position: fixed; top: 4px; left: 110px; z-index: 999999; background: #ff3b3b; color: #fff; border: 1px solid #7f1d1d; font-family: 'VT323', monospace; font-size: 13px; padding: 4px 8px; cursor: pointer; }
+
+        #keyNotification { display: none; position: fixed; top: 55px; left: 50%; transform: translateX(-50%); z-index: 2147483648; background: #22c55e; color: #000; padding: 14px 20px; border: 3px solid #166534; box-shadow: 4px 4px 0 #166534; font-family: 'VT323', monospace; font-size: 1.2rem; font-weight: 700; cursor: pointer; text-align: center; max-width: 90vw; }
+
         .table-list-screen { position: fixed; inset: 0; z-index: 10000; background: #0b0f14; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 10px; }
         body.light-theme .table-list-screen { background: #f0f4f8; }
         .tls-inner { width: 100%; max-width: 440px; height: 94vh; background: #0b0f14; border: 3px solid #4169e1; display: flex; flex-direction: column; overflow: hidden; box-shadow: 8px 8px 0 #1e3a8a; }
@@ -107,15 +111,22 @@
 <body class="hthoLocked">
 
 <script>
-if (!localStorage.getItem('htho_current_user')) {
+if (!sessionStorage.getItem('htho_current_user')) {
   window.location.href = 'login.html';
 }
 </script>
 
 <div id="userLabel"></div>
 <script>
-document.getElementById('userLabel').textContent = '👤 ' + (localStorage.getItem('htho_current_user') || 'Khách');
+document.getElementById('userLabel').textContent = '👤 ' + (sessionStorage.getItem('htho_current_user') || 'Khách');
 </script>
+
+<button id="logoutBtn" onclick="sessionStorage.removeItem('htho_current_user'); location.href='login.html';">ĐĂNG XUẤT</button>
+
+<div id="keyNotification">
+  🎁 BẠN ĐÃ ĐƯỢC CẤP KEY!<br>
+  <span style="font-size:1rem;">(Nhấn vào đây để sao chép KEY)</span>
+</div>
 
 <div class="theme-toggle-btn" id="themeToggleBtn">🌙</div>
 
@@ -187,7 +198,6 @@ document.getElementById('userLabel').textContent = '👤 ' + (localStorage.getIt
 </div>
 
 <script>
-// THEME
 const THEME_KEY = 'htho_bcr_theme';
 const themeToggleBtn = document.getElementById('themeToggleBtn');
 function applyTheme(isLight) {
@@ -228,9 +238,7 @@ const fabLabelEl = document.getElementById('fabLabel');
 const fabBcr = document.getElementById('fabBcr');
 const predictDotEl = document.getElementById('predictDot');
 
-function xuLyChuoiKetQua(ketQuaStr) {
-    return ketQuaStr.replace(/[^PBT]/g, '').split('').map(c => c === 'B' ? 'BANKER' : c === 'P' ? 'PLAYER' : 'TIE');
-}
+function xuLyChuoiKetQua(ketQuaStr) { return ketQuaStr.replace(/[^PBT]/g, '').split('').map(c => c === 'B' ? 'BANKER' : c === 'P' ? 'PLAYER' : 'TIE'); }
 function soSanhTuNhien(a, b) {
     const taA = a.match(/^([A-Za-z]*)(\d*)/), taB = b.match(/^([A-Za-z]*)(\d*)/);
     const chuA = taA[1], soA = parseInt(taA[2] || '0', 10);
@@ -412,7 +420,7 @@ setInterval(fetchData, 3500);
     try {
       const r = await fetch(RPC_URL, {
         method:'POST',
-        headers:{ 'Content-Type':'application/json', 'apikey':SUPABASE_ANON_KEY, 'Authorization':'Bearer '+SUPABASE_ANON_KEY },
+        headers:{ 'Content-Type':'application/json', 'apikey':SUPABASE_ANON_KEY },
         body:JSON.stringify({ p_key:key, p_device_id:getDeviceId() })
       });
       let data = null; try { data = await r.json(); } catch(e) {}
@@ -444,6 +452,33 @@ setInterval(fetchData, 3500);
     if(!ok) { gate.style.display='flex'; document.body.classList.add('hthoLocked'); if(!saved) setMessage('Nhập KEY để tiếp tục.'); input.focus(); }
     else { checkTimer = setInterval(async()=>{ const good = await validate(currentKey, true); if(!good) lock('KEY đã hết hạn hoặc bị khóa.'); }, 60000); }
   });
+
+  // TỰ ĐỘNG LẤY KEY ĐÃ CẤP CHO TÀI KHOẢN NÀY
+  async function checkAssignedKey() {
+    const username = sessionStorage.getItem('htho_current_user');
+    if (!username) return;
+    try {
+      const res = await fetch(`${SUPABASE_URL}/rest/v1/app_users?username=eq.${encodeURIComponent(username)}&select=active_key`, {
+        headers: { 'apikey': SUPABASE_ANON_KEY }
+      });
+      const users = await res.json();
+      if (users.length > 0 && users[0].active_key) {
+        const key = users[0].active_key;
+        const notif = document.getElementById('keyNotification');
+        notif.style.display = 'block';
+        notif.onclick = () => {
+          document.getElementById('hthoKeyInput').value = key;
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(key).catch(()=>{});
+          }
+          notif.textContent = '✅ ĐÃ ĐIỀN KEY: ' + key;
+          setTimeout(() => notif.style.display = 'none', 2500);
+        };
+      }
+    } catch (e) { console.log('Không kiểm tra được key được cấp:', e); }
+  }
+
+  checkAssignedKey();
 
   window.__HTHO_KEY_AUTH__ = function(){ return gate.style.display === 'none' && !!currentKey; };
 })();
