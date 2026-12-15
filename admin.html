@@ -12,17 +12,21 @@
     button { background: #ff8a00; color: #000; border: 2px solid #7f1d1d; padding: 10px 16px; font-weight: 700; font-size: 1.1rem; font-family: 'VT323', monospace; cursor: pointer; box-shadow: 3px 3px 0 #7f1d1d; text-transform: uppercase; }
     button:active { transform: translate(2px, 2px); box-shadow: 1px 1px 0 #7f1d1d; }
     button.danger { background: #ff3b3b; color: #fff; border-color: #7f1d1d; }
-    button.small { padding: 4px 8px; font-size: 0.9rem; }
+    button.small { padding: 4px 10px; font-size: 0.95rem; }
 
     .config-box {
-      background: #1a2332; border: 2px solid #00e5ff; padding: 14px; margin-bottom: 16px;
+      background: #1a2332; border: 2px solid #00e5ff; padding: 16px; margin-bottom: 18px;
     }
-    .config-box h3 { color: #00e5ff; font-size: 1.3rem; margin-bottom: 10px; text-transform: uppercase; }
-    .time-row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-bottom: 10px; }
-    .time-row label { color: #ffb44d; font-size: 1.1rem; }
-    input[type="datetime-local"], input[type="number"] {
+    .config-box h3 { color: #00e5ff; font-size: 1.3rem; margin-bottom: 12px; text-transform: uppercase; }
+    .input-row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-bottom: 10px; }
+    .input-row label { color: #ffb44d; font-size: 1.15rem; }
+    input[type="number"] {
       background: #0b0f14; border: 2px solid #4169e1; color: #00e5ff;
-      padding: 8px 10px; font-family: 'VT323', monospace; font-size: 1.1rem; outline: none;
+      padding: 8px 10px; font-family: 'VT323', monospace; font-size: 1.2rem; outline: none; width: 100px;
+    }
+    select {
+      background: #0b0f14; border: 2px solid #4169e1; color: #00e5ff;
+      padding: 8px 10px; font-family: 'VT323', monospace; font-size: 1.2rem; outline: none;
     }
     .quick-btns { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
     .quick-btns button { background: #4169e1; color: #fff; border-color: #1e3a8a; box-shadow: 2px 2px 0 #1e3a8a; padding: 6px 10px; font-size: 0.95rem; }
@@ -45,24 +49,23 @@
 </div>
 
 <div class="config-box">
-  <h3>⏱️ Chọn thời hạn KEY</h3>
-  <div class="time-row">
-    <label>Hết hạn lúc:</label>
-    <input type="datetime-local" id="expireTime" />
-  </div>
-  <div class="time-row">
-    <label>Hoặc nhập số ngày:</label>
-    <input type="number" id="dayInput" value="1" min="0" step="0.5" style="width: 90px;" />
-    <button class="small" onclick="setDaysFromInput()">Áp dụng số ngày</button>
+  <h3>⏱️ Tùy chọn thời hạn KEY khi cấp</h3>
+  <div class="input-row">
+    <label>Thời hạn:</label>
+    <input type="number" id="durationInput" value="1" min="0.1" step="0.1" />
+    <select id="unitSelect">
+      <option value="hours">Giờ</option>
+      <option value="days" selected>Ngày</option>
+    </select>
   </div>
   <div class="quick-btns">
-    <button onclick="setQuick(1/24)">1 Giờ</button>
-    <button onclick="setQuick(6/24)">6 Giờ</button>
-    <button onclick="setQuick(12/24)">12 Giờ</button>
-    <button onclick="setQuick(1)">1 Ngày</button>
-    <button onclick="setQuick(3)">3 Ngày</button>
-    <button onclick="setQuick(7)">7 Ngày</button>
-    <button onclick="setQuick(30)">30 Ngày</button>
+    <button onclick="setQuick(1, 'hours')">1 Giờ</button>
+    <button onclick="setQuick(6, 'hours')">6 Giờ</button>
+    <button onclick="setQuick(12, 'hours')">12 Giờ</button>
+    <button onclick="setQuick(1, 'days')">1 Ngày</button>
+    <button onclick="setQuick(3, 'days')">3 Ngày</button>
+    <button onclick="setQuick(7, 'days')">7 Ngày</button>
+    <button onclick="setQuick(30, 'days')">30 Ngày</button>
   </div>
 </div>
 
@@ -78,38 +81,19 @@ const HEADERS = {
   'apikey': SUPABASE_ANON_KEY
 };
 
-// Khởi tạo giá trị mặc định cho ô chọn thời gian (mặc định 1 ngày tới)
-function initDefaultTime() {
-  const now = new Date();
-  now.setDate(now.getDate() + 1);
-  const iso = toLocalISO(now);
-  document.getElementById('expireTime').value = iso;
-}
-function toLocalISO(d) {
-  const pad = n => String(n).padStart(2, '0');
-  return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
-}
-function setQuick(days) {
-  const now = new Date();
-  now.setTime(now.getTime() + days * 24 * 60 * 60 * 1000);
-  document.getElementById('expireTime').value = toLocalISO(now);
-  document.getElementById('dayInput').value = days;
-}
-function setDaysFromInput() {
-  const d = parseFloat(document.getElementById('dayInput').value);
-  if (isNaN(d) || d <= 0) { alert('Số ngày không hợp lệ'); return; }
-  setQuick(d);
+function setQuick(val, unit) {
+  document.getElementById('durationInput').value = val;
+  document.getElementById('unitSelect').value = unit;
 }
 
-// Lấy số giây từ bây giờ đến thời điểm hết hạn đã chọn
-function getDurationSeconds() {
-  const expireVal = document.getElementById('expireTime').value;
-  if (!expireVal) { alert('Vui lòng chọn thời gian hết hạn!'); return null; }
-  const expireDate = new Date(expireVal);
-  const now = new Date();
-  const diffSec = Math.floor((expireDate.getTime() - now.getTime()) / 1000);
-  if (diffSec <= 0) { alert('Thời gian hết hạn phải lớn hơn hiện tại!'); return null; }
-  return diffSec;
+function getChosenDuration() {
+  const amount = parseFloat(document.getElementById('durationInput').value);
+  const unit = document.getElementById('unitSelect').value;
+  if (isNaN(amount) || amount <= 0) {
+    alert('Thời hạn phải là số dương lớn hơn 0!');
+    return null;
+  }
+  return { amount, unit };
 }
 
 async function loadUsers() {
@@ -147,8 +131,8 @@ function renderTable(ds) {
   </tr>`;
 
   ds.forEach(row => {
-    const keyCell = row.has_active_key 
-      ? `<span class="ok">✅ ${row.active_key}</span>` 
+    const keyCell = row.has_active_key
+      ? `<span class="ok">✅ ${row.active_key}</span>`
       : `<span class="no">❌ Chưa có key</span>`;
 
     const safeUser = (row.username || '').replace(/'/g, "\\'");
@@ -176,12 +160,13 @@ async function capKey(deviceId, username) {
     return;
   }
 
-  const durationSec = getDurationSeconds();
-  if (!durationSec) return;
+  const dur = getChosenDuration();
+  if (!dur) return;
 
-  const expireVal = document.getElementById('expireTime').value;
-  const expireDate = new Date(expireVal);
-  const expireISO = expireDate.toISOString();
+  // Tính thời gian hết hạn để hiện thông báo
+  const now = Date.now();
+  const ms = dur.unit === 'hours' ? dur.amount * 3600 * 1000 : dur.amount * 24 * 3600 * 1000;
+  const expDate = new Date(now + ms);
 
   try {
     const res = await fetch(`${SUPABASE_URL}/rest/v1/rpc/admin_cap_key_cho_device`, {
@@ -189,8 +174,8 @@ async function capKey(deviceId, username) {
       headers: HEADERS,
       body: JSON.stringify({
         p_device_id: deviceId,
-        p_days: durationSec / (24 * 60 * 60),  // Truyền số ngày (có thể lẻ giờ)
-        p_expires_at: expireISO                 // Nếu hàm hỗ trợ p_expires_at
+        p_amount: dur.amount,
+        p_unit: dur.unit
       })
     });
 
@@ -200,7 +185,7 @@ async function capKey(deviceId, username) {
     }
 
     const newKey = await res.json();
-    alert(`✅ Đã cấp KEY cho ${username}:\n\n${newKey}\n\nHết hạn lúc: ${expireDate.toLocaleString('vi-VN')}`);
+    alert(`✅ Đã cấp KEY cho ${username}:\n\n${newKey}\n\nThời hạn: ${dur.amount} ${dur.unit === 'hours' ? 'giờ' : 'ngày'}\nHết hạn lúc: ${expDate.toLocaleString('vi-VN')}`);
     loadUsers();
   } catch (e) {
     alert('Lỗi cấp key: ' + e.message);
@@ -229,7 +214,6 @@ async function revokeKey(deviceId, username) {
   }
 }
 
-initDefaultTime();
 loadUsers();
 setInterval(loadUsers, 10000);
 </script>
