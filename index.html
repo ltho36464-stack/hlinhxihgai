@@ -25,28 +25,6 @@
 
         #logoutBtn { position: fixed; top: 4px; left: 110px; z-index: 999999; background: #ff3b3b; color: #fff; border: 1px solid #7f1d1d; font-family: 'VT323', monospace; font-size: 13px; padding: 4px 8px; cursor: pointer; }
 
-        /* THÔNG BÁO KEY NỔI */
-        #keyNotification {
-            display: none;
-            position: fixed;
-            top: 80px;
-            left: 50%;
-            transform: translateX(-50%);
-            z-index: 2147483649;
-            background: #22c55e;
-            color: #000;
-            padding: 16px 22px;
-            border: 3px solid #166534;
-            box-shadow: 4px 4px 0 #166534;
-            font-family: 'VT323', monospace;
-            font-size: 1.3rem;
-            font-weight: 700;
-            cursor: pointer;
-            text-align: center;
-            max-width: 92vw;
-            animation: bubblePulse 1s ease-in-out infinite;
-        }
-
         .table-list-screen { position: fixed; inset: 0; z-index: 10000; background: #0b0f14; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 10px; }
         body.light-theme .table-list-screen { background: #f0f4f8; }
         .tls-inner { width: 100%; max-width: 440px; height: 94vh; background: #0b0f14; border: 3px solid #4169e1; display: flex; flex-direction: column; overflow: hidden; box-shadow: 8px 8px 0 #1e3a8a; }
@@ -116,9 +94,39 @@
         .history-row.lose { background: rgba(239,68,68,0.15); border-color: #ef4444; color: #f87171; }
         .history-empty { text-align: center; color: rgba(255,255,255,0.4); font-size: 1rem; }
 
+        /* KEY GATE + THÔNG BÁO KEY TRONG KEY GATE */
         #hthoKeyGate { position: fixed; inset: 0; z-index: 2147483647; background: #0b0f14; display: flex; align-items: center; justify-content: center; padding: 20px; font-family: 'VT323', monospace; color: #fff; }
         #hthoKeyCard { position: relative; width: min(360px,92vw); background: #0b0f14; border: 3px solid #4169e1; padding: 30px 24px; box-shadow: 8px 8px 0 #1e3a8a; }
         #hthoKeyCard h2 { margin: 0 0 20px; font-size: 2rem; color: #00e5ff; text-transform: uppercase; border-bottom: 2px dashed #4169e1; padding-bottom: 10px; }
+
+        /* KHUNG THÔNG BÁO KEY ĐÃ CẤP */
+        #assignedKeyBox {
+            display: none;
+            background: #22c55e;
+            color: #000;
+            border: 2px solid #166534;
+            box-shadow: 3px 3px 0 #166534;
+            padding: 12px;
+            margin-bottom: 16px;
+            cursor: pointer;
+            text-align: center;
+            font-size: 1.2rem;
+            font-weight: 700;
+            animation: bubblePulse 1.2s infinite;
+        }
+        #assignedKeyDetail {
+            display: none;
+            background: #0f172a;
+            color: #00e5ff;
+            border: 2px dashed #4169e1;
+            padding: 10px;
+            margin-bottom: 16px;
+            text-align: center;
+            font-size: 1.1rem;
+            cursor: pointer;
+            word-break: break-all;
+        }
+
         #hthoKeyInput { width: 100%; box-sizing: border-box; padding: 12px 14px; border: 2px solid #4169e1; background: #1a2332; color: #00e5ff; font-size: 1.5rem; font-family: 'VT323', monospace; outline: none; margin-bottom: 20px; }
         #hthoKeyBtn { width: 100%; padding: 14px; border: 2px solid #4169e1; background: #4169e1; color: #fff; font-weight: 700; font-size: 1.4rem; font-family: 'VT323', monospace; cursor: pointer; box-shadow: 4px 4px 0 #1e3a8a; }
         #hthoKeyMsg { min-height: 24px; margin-top: 15px; font-size: 1.2rem; color: #ff3b3b; text-align: center; }
@@ -143,17 +151,22 @@ document.getElementById('userLabel').textContent = '👤 ' + (sessionStorage.get
 
 <button id="logoutBtn" onclick="sessionStorage.removeItem('htho_current_user'); location.href='login.html';">ĐĂNG XUẤT</button>
 
-<!-- THÔNG BÁO KEY NỔI -->
-<div id="keyNotification">
-  🎁 BẠN ĐÃ ĐƯỢC CẤP KEY!<br>
-  <span style="font-size:1rem;">(Nhấn vào đây để vào tool luôn)</span>
-</div>
-
 <div class="theme-toggle-btn" id="themeToggleBtn">🌙</div>
 
+<!-- KEY GATE + KHUNG THÔNG BÁO ĐÃ CẤP KEY -->
 <div id="hthoKeyGate" aria-modal="true" role="dialog">
   <div id="hthoKeyCard">
     <h2>🔐 KEY TOOL</h2>
+
+    <!-- Khung thông báo màu xanh nằm ngay trong bảng KEY -->
+    <div id="assignedKeyBox">
+      🎁 BẠN ĐÃ ĐƯỢC CẤP KEY!<br>
+      <span style="font-size:0.95rem;">(Nhấn vào đây để xem KEY của bạn)</span>
+    </div>
+
+    <!-- Khung chi tiết key xổ ra khi bấm -->
+    <div id="assignedKeyDetail"></div>
+
     <input id="hthoKeyInput" type="text" placeholder="HTHO-XXXXXXXX">
     <button id="hthoKeyBtn" type="button">XÁC MINH</button>
     <div id="hthoKeyMsg"></div>
@@ -475,7 +488,7 @@ setInterval(fetchData, 3500);
   });
 
   // ============================================================
-  // TỰ ĐỘNG LẤY KEY ĐÃ CẤP - BẤM 1 PHÁT LÀ VÀO TOOL LUÔN
+  // LẤY KEY ĐÃ CẤP TỪ ADMIN + HIỆN NGAY TRONG KHUNG KEY TOOL
   // ============================================================
   let lastShownKey = null;
 
@@ -484,32 +497,46 @@ setInterval(fetchData, 3500);
     if (!username) return;
 
     try {
-      const res = await fetch(`${SUPABASE_URL}/rest/v1/app_users?username=eq.${encodeURIComponent(username)}&select=active_key`, {
+      const res = await fetch(`${SUPABASE_URL}/rest/v1/app_users?username=eq.${encodeURIComponent(username)}&select=active_key,key_duration_text`, {
         headers: { 'apikey': SUPABASE_ANON_KEY }
       });
       const users = await res.json();
+
       if (users.length > 0 && users[0].active_key) {
         const key = users[0].active_key;
+        const durText = users[0].key_duration_text || '';
+
         if (lastShownKey === key) return;
         lastShownKey = key;
 
-        const notif = document.getElementById('keyNotification');
-        notif.style.display = 'block';
-        notif.innerHTML = `🎁 BẠN ĐÃ ĐƯỢC CẤP KEY: <strong>${key}</strong><br><span style="font-size:1rem;">(Nhấn vào đây để vào tool luôn)</span>`;
+        const box = document.getElementById('assignedKeyBox');
+        const detail = document.getElementById('assignedKeyDetail');
 
-        notif.onclick = async () => {
-          input.value = key;
-          if (navigator.clipboard && navigator.clipboard.writeText) {
-            navigator.clipboard.writeText(key).catch(()=>{});
-          }
-          notif.textContent = '✅ ĐANG XÁC MINH KEY...';
-          const ok = await validate(key, false);
-          if (ok) {
-            notif.style.display = 'none';
-          } else {
-            notif.textContent = '❌ KEY KHÔNG HỢP LỆ HOẶC HẾT HẠN';
-            setTimeout(() => notif.style.display = 'none', 3000);
-          }
+        // Hiện khung thông báo màu xanh ngay trên ô nhập KEY
+        box.style.display = 'block';
+        box.innerHTML = `🎁 BẠN ĐÃ ĐƯỢC CẤP KEY ${durText ? '(' + durText + ')' : ''}!<br><span style="font-size:0.95rem;">(Nhấn vào đây để xem KEY)</span>`;
+
+        // Khi bấm vào khung xanh -> xổ ra key chi tiết để sao chép
+        box.onclick = () => {
+          box.style.display = 'none';
+          detail.style.display = 'block';
+          detail.innerHTML = `🔑 KEY ${durText ? durText.toUpperCase() + ' ' : ''}CỦA BẠN ĐÂY:<br><strong style="font-size:1.35rem;color:#fff;">${key}</strong><br><span style="font-size:0.9rem;color:#8ea7ff;">(Bấm vào đây để sao chép & tự điền)</span>`;
+
+          detail.onclick = () => {
+            input.value = key;
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+              navigator.clipboard.writeText(key).catch(()=>{});
+            }
+            detail.innerHTML = `✅ ĐÃ COPY & ĐIỀN KEY: <strong>${key}</strong><br><span style="font-size:0.9rem;">Đang tự động xác minh...</span>`;
+            setTimeout(async () => {
+              const ok = await validate(key, false);
+              if (ok) {
+                detail.style.display = 'none';
+              } else {
+                detail.innerHTML = '❌ KEY KHÔNG HỢP LỆ HOẶC ĐÃ HẾT HẠN';
+              }
+            }, 600);
+          };
         };
       }
     } catch (e) {
