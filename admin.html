@@ -12,7 +12,6 @@
     button { background: #ff8a00; color: #000; border: 2px solid #7f1d1d; padding: 10px 16px; font-weight: 700; font-size: 1.1rem; font-family: 'VT323', monospace; cursor: pointer; box-shadow: 3px 3px 0 #7f1d1d; text-transform: uppercase; }
     button:active { transform: translate(2px, 2px); box-shadow: 1px 1px 0 #7f1d1d; }
     button.danger { background: #ff3b3b; color: #fff; border-color: #7f1d1d; }
-    button.small { padding: 4px 10px; font-size: 0.95rem; }
 
     .config-box { background: #1a2332; border: 2px solid #00e5ff; padding: 16px; margin-bottom: 18px; }
     .config-box h3 { color: #00e5ff; font-size: 1.3rem; margin-bottom: 12px; text-transform: uppercase; }
@@ -161,7 +160,6 @@ async function capKey(deviceId, username) {
   const durationText = dur.amount + ' ' + (dur.unit === 'hours' ? 'giờ' : 'ngày');
 
   try {
-    // 1. Gọi hàm SQL tạo key mới và gắn vào key_devices
     const res = await fetch(`${SUPABASE_URL}/rest/v1/rpc/admin_cap_key_cho_device`, {
       method: 'POST',
       headers: HEADERS,
@@ -179,7 +177,7 @@ async function capKey(deviceId, username) {
 
     const newKey = await res.json();
 
-    // 2. LƯU KEY + THỜI HẠN VÀO TÀI KHOẢN NGƯỜI DÙNG (app_users)
+    // LƯU KEY + THỜI HẠN VÀO TÀI KHOẢN NGƯỜI DÙNG
     const patchRes = await fetch(`${SUPABASE_URL}/rest/v1/app_users?username=eq.${encodeURIComponent(username)}`, {
       method: 'PATCH',
       headers: HEADERS,
@@ -205,6 +203,7 @@ async function revokeKey(deviceId, username) {
   if (!confirm(`Thu hồi KEY của ${username}?`)) return;
 
   try {
+    // Gọi hàm SQL admin_revoke_key để tắt active trong keys + xóa active_key trong app_users
     const res = await fetch(`${SUPABASE_URL}/rest/v1/rpc/admin_revoke_key`, {
       method: 'POST',
       headers: HEADERS,
@@ -216,14 +215,14 @@ async function revokeKey(deviceId, username) {
       throw new Error('HTTP ' + res.status + ' - ' + text);
     }
 
-    // Xóa active_key khỏi tài khoản
+    // Đảm bảo xóa active_key + key_duration_text trong app_users (fallback nếu hàm SQL cũ)
     await fetch(`${SUPABASE_URL}/rest/v1/app_users?username=eq.${encodeURIComponent(username)}`, {
       method: 'PATCH',
       headers: HEADERS,
       body: JSON.stringify({ active_key: null, key_duration_text: null })
     });
 
-    alert('Đã thu hồi key.');
+    alert('✅ Đã thu hồi KEY. Người dùng sẽ bị khóa và xóa key khỏi máy trong tối đa 60 giây.');
     loadUsers();
   } catch (e) {
     alert('Lỗi thu hồi: ' + e.message);
