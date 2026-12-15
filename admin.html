@@ -34,19 +34,26 @@
 const SUPABASE_URL = 'https://cvcpbugxgwkmeecuhlpm.supabase.co';
 const SUPABASE_ANON_KEY = 'sb_publishable_RI9sSKanmg0zXVDNJMsGzQ_XYmR78H4';
 
+// Header chuẩn cho Supabase key kiểu publishable mới
+const HEADERS = {
+  'Content-Type': 'application/json',
+  'apikey': SUPABASE_ANON_KEY
+};
+
 async function loadUsers() {
   document.getElementById('list').innerHTML = '<p>Đang tải...</p>';
   try {
     const res = await fetch(`${SUPABASE_URL}/rest/v1/rpc/admin_list_users`, {
       method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'apikey': SUPABASE_ANON_KEY,
-        'Authorization': 'Bearer ' + SUPABASE_ANON_KEY
-      },
+      headers: HEADERS,
       body: '{}'
     });
-    if (!res.ok) throw new Error('HTTP ' + res.status);
+
+    if (!res.ok) {
+      const text = await res.text();
+      throw new Error('HTTP ' + res.status + ' - ' + text);
+    }
+
     const ds = await res.json();
     renderTable(ds);
   } catch (e) {
@@ -57,18 +64,26 @@ async function loadUsers() {
 function renderTable(ds) {
   document.getElementById('countInfo').textContent = `Tổng số tài khoản: ${ds.length}`;
   if (ds.length === 0) {
-    document.getElementById('list').innerHTML = '<p style="color:rgba(255,255,255,0.4)">Chưa có ai đăng nhập. Hãy mở trang login.html trên máy khác để test.</p>';
+    document.getElementById('list').innerHTML = '<p style="color:rgba(255,255,255,0.4)">Chưa có ai đăng nhập. Hãy mở trang register.html để tạo tài khoản test trước.</p>';
     return;
   }
+
   let html = `<table><tr>
-    <th>Username</th><th>Device ID</th><th>Đăng nhập cuối</th><th>Key hiện tại</th><th>Hành động</th>
+    <th>Username</th>
+    <th>Device ID</th>
+    <th>Đăng nhập cuối</th>
+    <th>Key hiện tại</th>
+    <th>Hành động</th>
   </tr>`;
+
   ds.forEach(row => {
     const keyCell = row.has_active_key 
       ? `<span class="ok">✅ ${row.active_key}</span>` 
       : `<span class="no">❌ Chưa có key</span>`;
+
     const safeUser = (row.username || '').replace(/'/g, "\\'");
     const safeDev = (row.device_id || '').replace(/'/g, "\\'");
+
     html += `<tr>
       <td>${row.username || '-'}</td>
       <td class="dev">${row.device_id || '-'}</td>
@@ -80,23 +95,29 @@ function renderTable(ds) {
       </td>
     </tr>`;
   });
+
   html += '</table>';
   document.getElementById('list').innerHTML = html;
 }
 
 async function capKey(deviceId, username) {
-  if (!deviceId || deviceId === '-') { alert('Thiết bị không hợp lệ.'); return; }
+  if (!deviceId || deviceId === '-') {
+    alert('Thiết bị không hợp lệ.');
+    return;
+  }
+
   try {
     const res = await fetch(`${SUPABASE_URL}/rest/v1/rpc/admin_cap_key_cho_device`, {
       method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'apikey': SUPABASE_ANON_KEY,
-        'Authorization': 'Bearer ' + SUPABASE_ANON_KEY
-      },
+      headers: HEADERS,
       body: JSON.stringify({ p_device_id: deviceId, p_days: 30 })
     });
-    if (!res.ok) throw new Error('HTTP ' + res.status);
+
+    if (!res.ok) {
+      const text = await res.text();
+      throw new Error('HTTP ' + res.status + ' - ' + text);
+    }
+
     const newKey = await res.json();
     alert(`✅ Đã cấp KEY cho ${username}:\n\n${newKey}\n\nHạn: 30 ngày.\nGửi mã này cho người dùng để nhập vào Tool.`);
     loadUsers();
@@ -107,17 +128,19 @@ async function capKey(deviceId, username) {
 
 async function revokeKey(deviceId, username) {
   if (!confirm(`Thu hồi KEY của ${username}?`)) return;
+
   try {
     const res = await fetch(`${SUPABASE_URL}/rest/v1/rpc/admin_revoke_key`, {
       method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'apikey': SUPABASE_ANON_KEY,
-        'Authorization': 'Bearer ' + SUPABASE_ANON_KEY
-      },
+      headers: HEADERS,
       body: JSON.stringify({ p_device_id: deviceId })
     });
-    if (!res.ok) throw new Error('HTTP ' + res.status);
+
+    if (!res.ok) {
+      const text = await res.text();
+      throw new Error('HTTP ' + res.status + ' - ' + text);
+    }
+
     alert('Đã thu hồi key.');
     loadUsers();
   } catch (e) {
