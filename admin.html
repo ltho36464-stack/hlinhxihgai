@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ADMIN - Quản lý người dùng & KEY</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { background: #0b0f14; color: #fff; font-family: 'VT323', monospace; padding: 20px; }
+    h1 { color: #00e5ff; font-size: 2rem; margin-bottom: 14px; text-transform: uppercase; }
+    .topbar { display: flex; gap: 10px; margin-bottom: 20px; flex-wrap: wrap; }
+    button { background: #ff8a00; color: #000; border: 2px solid #7f1d1d; padding: 10px 16px; font-weight: 700; font-size: 1.1rem; font-family: 'VT323', monospace; cursor: pointer; box-shadow: 3px 3px 0 #7f1d1d; text-transform: uppercase; }
+    button:active { transform: translate(2px, 2px); box-shadow: 1px 1px 0 #7f1d1d; }
+    button.danger { background: #ff3b3b; color: #fff; border-color: #7f1d1d; }
+    table { width: 100%; border-collapse: collapse; margin-top: 10px; background: #111823; }
+    th, td { border: 1px solid #4169e1; padding: 10px; text-align: left; font-size: 1rem; }
+    th { background: #1a2332; color: #00e5ff; text-transform: uppercase; }
+    .ok { color: #22c55e; font-weight: 700; }
+    .no { color: #ff3b3b; font-weight: 700; }
+    .dev { font-size: 0.8rem; color: #8ea7ff; word-break: break-all; }
+    .count { color: #ffb44d; margin-bottom: 10px; }
+  </style>
+</head>
+<body>
+<h1>🔐 ADMIN - NGƯỜI DÙNG & CẤP KEY</h1>
+<div class="topbar">
+  <button onclick="loadUsers()">🔄 Tải lại danh sách</button>
+  <button onclick="location.href='index.html'">📱 Mở Tool</button>
+</div>
+<div class="count" id="countInfo">Đang tải...</div>
+<div id="list"></div>
+
+<script>
+const SUPABASE_URL = 'https://cvcpbugxgwkmeecuhlpm.supabase.co';
+const SUPABASE_ANON_KEY = 'sb_publishable_RI9sSKanmg0zXVDNJMsGzQ_XYmR78H4';
+
+async function loadUsers() {
+  document.getElementById('list').innerHTML = '<p>Đang tải...</p>';
+  try {
+    const res = await fetch(`${SUPABASE_URL}/rest/v1/rpc/admin_list_users`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'apikey': SUPABASE_ANON_KEY,
+        'Authorization': 'Bearer ' + SUPABASE_ANON_KEY
+      },
+      body: '{}'
+    });
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    const ds = await res.json();
+    renderTable(ds);
+  } catch (e) {
+    document.getElementById('list').innerHTML = `<p style="color:#ff3b3b">Lỗi tải dữ liệu: ${e.message}</p>`;
+  }
+}
+
+function renderTable(ds) {
+  document.getElementById('countInfo').textContent = `Tổng số tài khoản: ${ds.length}`;
+  if (ds.length === 0) {
+    document.getElementById('list').innerHTML = '<p style="color:rgba(255,255,255,0.4)">Chưa có ai đăng nhập. Hãy mở trang login.html trên máy khác để test.</p>';
+    return;
+  }
+  let html = `<table><tr>
+    <th>Username</th><th>Device ID</th><th>Đăng nhập cuối</th><th>Key hiện tại</th><th>Hành động</th>
+  </tr>`;
+  ds.forEach(row => {
+    const keyCell = row.has_active_key 
+      ? `<span class="ok">✅ ${row.active_key}</span>` 
+      : `<span class="no">❌ Chưa có key</span>`;
+    const safeUser = (row.username || '').replace(/'/g, "\\'");
+    const safeDev = (row.device_id || '').replace(/'/g, "\\'");
+    html += `<tr>
+      <td>${row.username || '-'}</td>
+      <td class="dev">${row.device_id || '-'}</td>
+      <td>${row.last_login ? new Date(row.last_login).toLocaleString('vi-VN') : '-'}</td>
+      <td>${keyCell}</td>
+      <td>
+        <button onclick="capKey('${safeDev}', '${safeUser}')">Cấp KEY</button>
+        ${row.has_active_key ? `<button class="danger" onclick="revokeKey('${safeDev}', '${safeUser}')">Thu hồi</button>` : ''}
+      </td>
+    </tr>`;
+  });
+  html += '</table>';
+  document.getElementById('list').innerHTML = html;
+}
+
+async function capKey(deviceId, username) {
+  if (!deviceId || deviceId === '-') { alert('Thiết bị không hợp lệ.'); return; }
+  try {
+    const res = await fetch(`${SUPABASE_URL}/rest/v1/rpc/admin_cap_key_cho_device`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'apikey': SUPABASE_ANON_KEY,
+        'Authorization': 'Bearer ' + SUPABASE_ANON_KEY
+      },
+      body: JSON.stringify({ p_device_id: deviceId, p_days: 30 })
+    });
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    const newKey = await res.json();
+    alert(`✅ Đã cấp KEY cho ${username}:\n\n${newKey}\n\nHạn: 30 ngày.\nGửi mã này cho người dùng để nhập vào Tool.`);
+    loadUsers();
+  } catch (e) {
+    alert('Lỗi cấp key: ' + e.message);
+  }
+}
+
+async function revokeKey(deviceId, username) {
+  if (!confirm(`Thu hồi KEY của ${username}?`)) return;
+  try {
+    const res = await fetch(`${SUPABASE_URL}/rest/v1/rpc/admin_revoke_key`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'apikey': SUPABASE_ANON_KEY,
+        'Authorization': 'Bearer ' + SUPABASE_ANON_KEY
+      },
+      body: JSON.stringify({ p_device_id: deviceId })
+    });
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    alert('Đã thu hồi key.');
+    loadUsers();
+  } catch (e) {
+    alert('Lỗi thu hồi: ' + e.message);
+  }
+}
+
+loadUsers();
+setInterval(loadUsers, 10000);
+</script>
+</body>
+</html>
