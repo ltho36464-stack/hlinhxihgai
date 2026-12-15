@@ -25,7 +25,7 @@
 
         #logoutBtn { position: fixed; top: 4px; left: 110px; z-index: 999999; background: #ff3b3b; color: #fff; border: 1px solid #7f1d1d; font-family: 'VT323', monospace; font-size: 13px; padding: 4px 8px; cursor: pointer; }
 
-        /* THÔNG BÁO KEY NỔI - ĐẶT Z-INDEX CAO NHẤT */
+        /* THÔNG BÁO KEY NỔI */
         #keyNotification {
             display: none;
             position: fixed;
@@ -146,7 +146,7 @@ document.getElementById('userLabel').textContent = '👤 ' + (sessionStorage.get
 <!-- THÔNG BÁO KEY NỔI -->
 <div id="keyNotification">
   🎁 BẠN ĐÃ ĐƯỢC CẤP KEY!<br>
-  <span style="font-size:1rem;">(Nhấn vào đây để tự điền KEY)</span>
+  <span style="font-size:1rem;">(Nhấn vào đây để vào tool luôn)</span>
 </div>
 
 <div class="theme-toggle-btn" id="themeToggleBtn">🌙</div>
@@ -475,7 +475,7 @@ setInterval(fetchData, 3500);
   });
 
   // ============================================================
-  // KIỂM TRA KEY ĐÃ CẤP CHO USER - CHẠY ĐỊNH KỲ 3 GIÂY
+  // TỰ ĐỘNG LẤY KEY ĐÃ CẤP - BẤM 1 PHÁT LÀ VÀO TOOL LUÔN
   // ============================================================
   let lastShownKey = null;
 
@@ -490,14 +490,12 @@ setInterval(fetchData, 3500);
       const users = await res.json();
       if (users.length > 0 && users[0].active_key) {
         const key = users[0].active_key;
-
-        // Nếu key này vừa được điền rồi thì không làm lại
         if (lastShownKey === key) return;
         lastShownKey = key;
 
         const notif = document.getElementById('keyNotification');
         notif.style.display = 'block';
-        notif.innerHTML = `🎁 BẠN ĐÃ ĐƯỢC CẤP KEY: <strong>${key}</strong><br><span style="font-size:1rem;">(Nhấn vào đây để tự điền và xác minh)</span>`;
+        notif.innerHTML = `🎁 BẠN ĐÃ ĐƯỢC CẤP KEY: <strong>${key}</strong><br><span style="font-size:1rem;">(Nhấn vào đây để vào tool luôn)</span>`;
 
         notif.onclick = async () => {
           input.value = key;
@@ -505,7 +503,6 @@ setInterval(fetchData, 3500);
             navigator.clipboard.writeText(key).catch(()=>{});
           }
           notif.textContent = '✅ ĐANG XÁC MINH KEY...';
-          // Tự động gọi validate luôn
           const ok = await validate(key, false);
           if (ok) {
             notif.style.display = 'none';
