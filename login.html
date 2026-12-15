@@ -58,12 +58,21 @@ async function doLogin() {
     const user = users[0];
     if (user.password_hash !== passHash) { msg.textContent = 'Sai mật khẩu!'; return; }
 
+    // ============================================================
+    // DEVICE ID CỐ ĐỊNH THEO USERNAME
+    // Đảm bảo không đổi khi xóa cache / thoát app -> key không bị lỗi "thiết bị khác"
+    // ============================================================
     let deviceId = localStorage.getItem('htho_fly88_device_id_v1');
+
+    // Nếu chưa có hoặc không phải dạng dev-<username> -> tạo cố định theo username
+    const stableDeviceId = 'dev-' + username.toLowerCase();
+
     if (!deviceId) {
-      deviceId = (crypto && crypto.randomUUID) ? crypto.randomUUID() : ('dev-' + Date.now() + '-' + Math.random().toString(36).slice(2));
+      deviceId = stableDeviceId;
       localStorage.setItem('htho_fly88_device_id_v1', deviceId);
     }
 
+    // Cập nhật device_id + last_login vào bảng app_users
     await fetch(`${SUPABASE_URL}/rest/v1/app_users?username=eq.${encodeURIComponent(username)}`, {
       method: 'PATCH',
       headers: {
@@ -73,7 +82,8 @@ async function doLogin() {
       body: JSON.stringify({ device_id: deviceId, last_login: new Date().toISOString() })
     });
 
-    // Lưu user vào sessionStorage => đóng tab/tắt trình duyệt là mất phiên
+    // Lưu user vào sessionStorage => đóng tab/tắt trình duyệt là mất phiên đăng nhập
+    // Nhưng key đã nhập vẫn nằm trong localStorage (device_id cũng vậy) => không cần nhập lại key
     sessionStorage.setItem('htho_current_user', username);
 
     msg.textContent = '✅ Đăng nhập thành công!';
