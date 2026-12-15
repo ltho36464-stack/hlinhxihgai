@@ -158,8 +158,10 @@ async function capKey(deviceId, username) {
   const now = Date.now();
   const ms = dur.unit === 'hours' ? dur.amount * 3600 * 1000 : dur.amount * 24 * 3600 * 1000;
   const expDate = new Date(now + ms);
+  const durationText = dur.amount + ' ' + (dur.unit === 'hours' ? 'giờ' : 'ngày');
 
   try {
+    // 1. Gọi hàm SQL tạo key mới và gắn vào key_devices
     const res = await fetch(`${SUPABASE_URL}/rest/v1/rpc/admin_cap_key_cho_device`, {
       method: 'POST',
       headers: HEADERS,
@@ -177,11 +179,14 @@ async function capKey(deviceId, username) {
 
     const newKey = await res.json();
 
-    // LƯU KEY VÀO TÀI KHOẢN NGƯỜI DÙNG
+    // 2. LƯU KEY + THỜI HẠN VÀO TÀI KHOẢN NGƯỜI DÙNG (app_users)
     const patchRes = await fetch(`${SUPABASE_URL}/rest/v1/app_users?username=eq.${encodeURIComponent(username)}`, {
       method: 'PATCH',
       headers: HEADERS,
-      body: JSON.stringify({ active_key: newKey })
+      body: JSON.stringify({
+        active_key: newKey,
+        key_duration_text: durationText
+      })
     });
 
     if (!patchRes.ok) {
@@ -189,7 +194,7 @@ async function capKey(deviceId, username) {
       throw new Error('Lỗi lưu key vào tài khoản: HTTP ' + patchRes.status + ' - ' + text);
     }
 
-    alert(`✅ Đã cấp KEY cho ${username}:\n\n${newKey}\n\nThời hạn: ${dur.amount} ${dur.unit === 'hours' ? 'giờ' : 'ngày'}\nHết hạn lúc: ${expDate.toLocaleString('vi-VN')}\n\nNgười dùng chỉ cần mở tool, bấm vào thông báo màu xanh là dùng được luôn.`);
+    alert(`✅ Đã cấp KEY cho ${username}:\n\n${newKey}\n\nThời hạn: ${durationText}\nHết hạn lúc: ${expDate.toLocaleString('vi-VN')}\n\nNgười dùng chỉ cần mở tool, bấm vào thông báo màu xanh là dùng được luôn.`);
     loadUsers();
   } catch (e) {
     alert('Lỗi cấp key: ' + e.message);
@@ -215,7 +220,7 @@ async function revokeKey(deviceId, username) {
     await fetch(`${SUPABASE_URL}/rest/v1/app_users?username=eq.${encodeURIComponent(username)}`, {
       method: 'PATCH',
       headers: HEADERS,
-      body: JSON.stringify({ active_key: null })
+      body: JSON.stringify({ active_key: null, key_duration_text: null })
     });
 
     alert('Đã thu hồi key.');
