@@ -27,6 +27,7 @@
     th { background: #1a2332; color: #00e5ff; text-transform: uppercase; }
     .ok { color: #22c55e; font-weight: 700; }
     .no { color: #ff3b3b; font-weight: 700; }
+    .warn { color: #ffb44d; font-weight: 700; }
     .dev { font-size: 0.8rem; color: #8ea7ff; word-break: break-all; }
     .count { color: #ffb44d; margin-bottom: 10px; font-size: 1.2rem; }
   </style>
@@ -122,9 +123,21 @@ function renderTable(ds) {
   </tr>`;
 
   ds.forEach(row => {
-    const keyCell = row.has_active_key
-      ? `<span class="ok">✅ ${row.active_key}</span>`
-      : `<span class="no">❌ Chưa có key</span>`;
+    let keyCell = `<span class="no">❌ Chưa có key</span>`;
+
+    if (row.has_active_key && row.active_key) {
+      let expInfo = '';
+      if (row.key_expires_at) {
+        const expDate = new Date(row.key_expires_at);
+        const now = new Date();
+        if (expDate < now) {
+          expInfo = `<br><span class="warn">⚠️ Đã hết hạn lúc ${expDate.toLocaleString('vi-VN')}</span>`;
+        } else {
+          expInfo = `<br><span style="color:#8ea7ff;font-size:0.85rem;">Hết hạn: ${expDate.toLocaleString('vi-VN')}</span>`;
+        }
+      }
+      keyCell = `<span class="ok">✅ ${row.active_key}</span>${expInfo}`;
+    }
 
     const safeUser = (row.username || '').replace(/'/g, "\\'");
     const safeDev = (row.device_id || '').replace(/'/g, "\\'");
@@ -177,7 +190,6 @@ async function capKey(deviceId, username) {
 
     const newKey = await res.json();
 
-    // LƯU KEY + THỜI HẠN VÀO TÀI KHOẢN NGƯỜI DÙNG
     const patchRes = await fetch(`${SUPABASE_URL}/rest/v1/app_users?username=eq.${encodeURIComponent(username)}`, {
       method: 'PATCH',
       headers: HEADERS,
@@ -203,7 +215,6 @@ async function revokeKey(deviceId, username) {
   if (!confirm(`Thu hồi KEY của ${username}?`)) return;
 
   try {
-    // Gọi hàm SQL admin_revoke_key để tắt active trong keys + xóa active_key trong app_users
     const res = await fetch(`${SUPABASE_URL}/rest/v1/rpc/admin_revoke_key`, {
       method: 'POST',
       headers: HEADERS,
@@ -215,14 +226,13 @@ async function revokeKey(deviceId, username) {
       throw new Error('HTTP ' + res.status + ' - ' + text);
     }
 
-    // Đảm bảo xóa active_key + key_duration_text trong app_users (fallback nếu hàm SQL cũ)
     await fetch(`${SUPABASE_URL}/rest/v1/app_users?username=eq.${encodeURIComponent(username)}`, {
       method: 'PATCH',
       headers: HEADERS,
       body: JSON.stringify({ active_key: null, key_duration_text: null })
     });
 
-    alert('✅ Đã thu hồi KEY. Người dùng sẽ bị khóa và xóa key khỏi máy trong tối đa 60 giây.');
+    alert('✅ Đã thu hồi KEY. Người dùng sẽ bị khóa trong tối đa 60 giây.');
     loadUsers();
   } catch (e) {
     alert('Lỗi thu hồi: ' + e.message);
