@@ -50,7 +50,7 @@ async function doLogin() {
   try {
     const passHash = await hashPassword(pass);
     const res = await fetch(`${SUPABASE_URL}/rest/v1/app_users?username=eq.${encodeURIComponent(username)}&select=*`, {
-      headers: { 'apikey': SUPABASE_ANON_KEY, 'Authorization': 'Bearer ' + SUPABASE_ANON_KEY }
+      headers: { 'apikey': SUPABASE_ANON_KEY }
     });
     const users = await res.json();
     if (users.length === 0) { msg.textContent = 'Tài khoản không tồn tại!'; return; }
@@ -68,13 +68,14 @@ async function doLogin() {
       method: 'PATCH',
       headers: {
         'Content-Type': 'application/json',
-        'apikey': SUPABASE_ANON_KEY,
-        'Authorization': 'Bearer ' + SUPABASE_ANON_KEY
+        'apikey': SUPABASE_ANON_KEY
       },
       body: JSON.stringify({ device_id: deviceId, last_login: new Date().toISOString() })
     });
 
-    localStorage.setItem('htho_current_user', username);
+    // Lưu user vào sessionStorage => đóng tab/tắt trình duyệt là mất phiên
+    sessionStorage.setItem('htho_current_user', username);
+
     msg.textContent = '✅ Đăng nhập thành công!';
     msg.className = 'msg ok';
     setTimeout(() => window.location.href = 'index.html', 600);
