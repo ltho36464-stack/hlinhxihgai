@@ -14,20 +14,12 @@
     button.danger { background: #ff3b3b; color: #fff; border-color: #7f1d1d; }
     button.small { padding: 4px 10px; font-size: 0.95rem; }
 
-    .config-box {
-      background: #1a2332; border: 2px solid #00e5ff; padding: 16px; margin-bottom: 18px;
-    }
+    .config-box { background: #1a2332; border: 2px solid #00e5ff; padding: 16px; margin-bottom: 18px; }
     .config-box h3 { color: #00e5ff; font-size: 1.3rem; margin-bottom: 12px; text-transform: uppercase; }
     .input-row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-bottom: 10px; }
     .input-row label { color: #ffb44d; font-size: 1.15rem; }
-    input[type="number"] {
-      background: #0b0f14; border: 2px solid #4169e1; color: #00e5ff;
-      padding: 8px 10px; font-family: 'VT323', monospace; font-size: 1.2rem; outline: none; width: 100px;
-    }
-    select {
-      background: #0b0f14; border: 2px solid #4169e1; color: #00e5ff;
-      padding: 8px 10px; font-family: 'VT323', monospace; font-size: 1.2rem; outline: none;
-    }
+    input[type="number"] { background: #0b0f14; border: 2px solid #4169e1; color: #00e5ff; padding: 8px 10px; font-family: 'VT323', monospace; font-size: 1.2rem; outline: none; width: 100px; }
+    select { background: #0b0f14; border: 2px solid #4169e1; color: #00e5ff; padding: 8px 10px; font-family: 'VT323', monospace; font-size: 1.2rem; outline: none; }
     .quick-btns { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
     .quick-btns button { background: #4169e1; color: #fff; border-color: #1e3a8a; box-shadow: 2px 2px 0 #1e3a8a; padding: 6px 10px; font-size: 0.95rem; }
 
@@ -163,7 +155,6 @@ async function capKey(deviceId, username) {
   const dur = getChosenDuration();
   if (!dur) return;
 
-  // Tính thời gian hết hạn để hiện thông báo
   const now = Date.now();
   const ms = dur.unit === 'hours' ? dur.amount * 3600 * 1000 : dur.amount * 24 * 3600 * 1000;
   const expDate = new Date(now + ms);
@@ -185,7 +176,20 @@ async function capKey(deviceId, username) {
     }
 
     const newKey = await res.json();
-    alert(`✅ Đã cấp KEY cho ${username}:\n\n${newKey}\n\nThời hạn: ${dur.amount} ${dur.unit === 'hours' ? 'giờ' : 'ngày'}\nHết hạn lúc: ${expDate.toLocaleString('vi-VN')}`);
+
+    // LƯU KEY VÀO TÀI KHOẢN NGƯỜI DÙNG
+    const patchRes = await fetch(`${SUPABASE_URL}/rest/v1/app_users?username=eq.${encodeURIComponent(username)}`, {
+      method: 'PATCH',
+      headers: HEADERS,
+      body: JSON.stringify({ active_key: newKey })
+    });
+
+    if (!patchRes.ok) {
+      const text = await patchRes.text();
+      throw new Error('Lỗi lưu key vào tài khoản: HTTP ' + patchRes.status + ' - ' + text);
+    }
+
+    alert(`✅ Đã cấp KEY cho ${username}:\n\n${newKey}\n\nThời hạn: ${dur.amount} ${dur.unit === 'hours' ? 'giờ' : 'ngày'}\nHết hạn lúc: ${expDate.toLocaleString('vi-VN')}\n\nNgười dùng chỉ cần mở tool, bấm vào thông báo màu xanh là dùng được luôn.`);
     loadUsers();
   } catch (e) {
     alert('Lỗi cấp key: ' + e.message);
@@ -206,6 +210,13 @@ async function revokeKey(deviceId, username) {
       const text = await res.text();
       throw new Error('HTTP ' + res.status + ' - ' + text);
     }
+
+    // Xóa active_key khỏi tài khoản
+    await fetch(`${SUPABASE_URL}/rest/v1/app_users?username=eq.${encodeURIComponent(username)}`, {
+      method: 'PATCH',
+      headers: HEADERS,
+      body: JSON.stringify({ active_key: null })
+    });
 
     alert('Đã thu hồi key.');
     loadUsers();
