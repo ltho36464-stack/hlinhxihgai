@@ -41,6 +41,7 @@
   <button onclick="loadUsers()">🔄 Tải lại danh sách</button>
   <button onclick="loadPayments()">💳 Tải lại nạp tiền</button>
   <button onclick="location.href='index.html'">📱 Mở Tool</button>
+  <button class="danger" onclick="clearExpiredHistory()">🗑️ Xóa lịch sử KEY hết hạn / đã duyệt</button>
 </div>
 
 <div class="config-box">
@@ -95,6 +96,54 @@ function getChosenDuration() {
     return null;
   }
   return { amount, unit };
+}
+
+// ================== XÓA LỊCH SỬ KEY HẾT HẠN / ĐÃ DUYỆT ==================
+async function clearExpiredHistory() {
+  if (!confirm('Bạn có chắc muốn XÓA các key đã hết hạn hoặc đã thu hồi/duyệt xong không?\n(Dữ liệu không thể khôi phục)')) return;
+
+  try {
+    // Lấy danh sách key cần xóa: hết hạn hoặc inactive
+    const res = await fetch(`${SUPABASE_URL}/rest/v1/keys?or=(active.eq.false,expires_at.lt.${new Date().toISOString()})&select=key`, {
+      headers: { 'apikey': SUPABASE_ANON_KEY }
+    });
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    const expiredKeys = await res.json();
+
+    if (expiredKeys.length === 0) {
+      alert('✅ Không có key nào hết hạn / bị thu hồi để xóa.');
+      return;
+    }
+
+    const keysToDelete = expiredKeys.map(k => k.key);
+
+    // 1. Xóa khỏi key_devices
+    for (const k of keysToDelete) {
+      await fetch(`${SUPABASE_URL}/rest/v1/key_devices?key=eq.${encodeURIComponent(k)}`, {
+        method: 'DELETE',
+        headers: { 'apikey': SUPABASE_ANON_KEY }
+      });
+    }
+
+    // 2. Xóa khỏi bảng keys
+    await fetch(`${SUPABASE_URL}/rest/v1/keys?or=(active.eq.false,expires_at.lt.${new Date().toISOString()})`, {
+      method: 'DELETE',
+      headers: { 'apikey': SUPABASE_ANON_KEY }
+    });
+
+    // 3. Xóa active_key trong app_users nếu key đó không còn trong bảng keys
+    await fetch(`${SUPABASE_URL}/rest/v1/app_users?active_key=not.is.null`, {
+      method: 'PATCH',
+      headers: HEADERS,
+      body: JSON.stringify({ active_key: null, key_duration_text: null })
+    });
+
+    alert(`✅ Đã xóa ${keysToDelete.length} key hết hạn / đã thu hồi khỏi hệ thống.`);
+    loadUsers();
+    loadPayments();
+  } catch (e) {
+    alert('Lỗi khi xóa lịch sử key: ' + e.message);
+  }
 }
 
 // ================== NẠP TIỀN ==================
