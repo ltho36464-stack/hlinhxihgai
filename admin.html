@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>ADMIN - Quản lý người dùng & KEY</title>
+  <title>ADMIN - Quản lý người dùng, NẠP TIỀN & KEY</title>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
     body { background: #0b0f14; color: #fff; font-family: 'VT323', monospace; padding: 20px; }
@@ -12,6 +12,7 @@
     button { background: #ff8a00; color: #000; border: 2px solid #7f1d1d; padding: 10px 16px; font-weight: 700; font-size: 1.1rem; font-family: 'VT323', monospace; cursor: pointer; box-shadow: 3px 3px 0 #7f1d1d; text-transform: uppercase; }
     button:active { transform: translate(2px, 2px); box-shadow: 1px 1px 0 #7f1d1d; }
     button.danger { background: #ff3b3b; color: #fff; border-color: #7f1d1d; }
+    button.success { background: #22c55e; color: #fff; border-color: #166534; box-shadow: 3px 3px 0 #166534; }
 
     .config-box { background: #1a2332; border: 2px solid #00e5ff; padding: 16px; margin-bottom: 18px; }
     .config-box h3 { color: #00e5ff; font-size: 1.3rem; margin-bottom: 12px; text-transform: uppercase; }
@@ -30,13 +31,15 @@
     .warn { color: #ffb44d; font-weight: 700; }
     .dev { font-size: 0.8rem; color: #8ea7ff; word-break: break-all; }
     .count { color: #ffb44d; margin-bottom: 10px; font-size: 1.2rem; }
+    .section-title { color: #00e5ff; font-size: 1.4rem; margin: 18px 0 8px; text-transform: uppercase; }
   </style>
 </head>
 <body>
-<h1>🔐 ADMIN - NGƯỜI DÙNG & CẤP KEY</h1>
+<h1>🔐 ADMIN - QUẢN LÝ & CẤP KEY</h1>
 
 <div class="topbar">
   <button onclick="loadUsers()">🔄 Tải lại danh sách</button>
+  <button onclick="loadPayments()">💳 Tải lại nạp tiền</button>
   <button onclick="location.href='index.html'">📱 Mở Tool</button>
 </div>
 
@@ -61,6 +64,12 @@
   </div>
 </div>
 
+<!-- MỤC NẠP TIỀN -->
+<div class="section-title">💳 Yêu cầu nạp tiền gần đây</div>
+<div id="paymentsList">Đang tải...</div>
+
+<!-- MỤC NGƯỜI DÙNG -->
+<div class="section-title">👤 Danh sách người dùng</div>
 <div class="count" id="countInfo">Đang tải...</div>
 <div id="list"></div>
 
@@ -88,6 +97,90 @@ function getChosenDuration() {
   return { amount, unit };
 }
 
+// ================== NẠP TIỀN ==================
+async function loadPayments() {
+  const el = document.getElementById('paymentsList');
+  el.innerHTML = '<p>Đang tải nạp tiền...</p>';
+  try {
+    const res = await fetch(`${SUPABASE_URL}/rest/v1/payments?select=*&order=created_at.desc&limit=50`, {
+      headers: { 'apikey': SUPABASE_ANON_KEY }
+    });
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    const ds = await res.json();
+
+    if (ds.length === 0) {
+      el.innerHTML = '<p style="color:rgba(255,255,255,0.4)">Chưa có yêu cầu nạp tiền nào.</p>';
+      return;
+    }
+
+    let html = `<table><tr>
+      <th>Username</th>
+      <th>Số tiền</th>
+      <th>Nội dung</th>
+      <th>Thời gian</th>
+      <th>Trạng thái</th>
+      <th>Hành động</th>
+    </tr>`;
+
+    ds.forEach(p => {
+      const status = p.status === 'done' ? '<span class="ok">✅ Đã cấp</span>' : '<span class="warn">⏳ Chờ duyệt</span>';
+      const safeUser = (p.username || '').replace(/'/g, "\\'");
+      html += `<tr>
+        <td>${p.username || '-'}</td>
+        <td>${Number(p.amount).toLocaleString('vi-VN')} đ</td>
+        <td>${p.content || '-'}</td>
+        <td>${new Date(p.created_at).toLocaleString('vi-VN')}</td>
+        <td>${status}</td>
+        <td>
+          ${p.status !== 'done' ? `<button class="success" onclick="confirmPaymentAndCapKey('${p.id}', '${safeUser}')">Xác nhận + Cấp KEY</button>` : '—'}
+        </td>
+      </tr>`;
+    });
+
+    html += '</table>';
+    el.innerHTML = html;
+  } catch (e) {
+    el.innerHTML = `<p style="color:#ff3b3b">Lỗi tải nạp tiền: ${e.message}</p>`;
+  }
+}
+
+async function confirmPaymentAndCapKey(paymentId, username) {
+  if (!confirm(`Xác nhận đã nhận tiền từ ${username}?`)) return;
+
+  try {
+    await fetch(`${SUPABASE_URL}/rest/v1/payments?id=eq.${paymentId}`, {
+      method: 'PATCH',
+      headers: HEADERS,
+      body: JSON.stringify({ status: 'done' })
+    });
+  } catch(e) {}
+
+  const dur = getChosenDuration();
+  if (!dur) return;
+
+  try {
+    const userRes = await fetch(`${SUPABASE_URL}/rest/v1/app_users?username=eq.${encodeURIComponent(username)}&select=*`, {
+      headers: { 'apikey': SUPABASE_ANON_KEY }
+    });
+    const users = await userRes.json();
+    if (users.length === 0) {
+      alert('Không tìm thấy tài khoản ' + username);
+      return;
+    }
+    const user = users[0];
+    if (!user.device_id) {
+      alert('Tài khoản này chưa đăng nhập lần nào trên tool để có device_id.');
+      return;
+    }
+
+    await capKey(user.device_id, username);
+    loadPayments();
+  } catch(e) {
+    alert('Lỗi cấp key: ' + e.message);
+  }
+}
+
+// ================== NGƯỜI DÙNG ==================
 async function loadUsers() {
   document.getElementById('list').innerHTML = '<p>Đang tải...</p>';
   try {
@@ -110,7 +203,7 @@ async function loadUsers() {
 function renderTable(ds) {
   document.getElementById('countInfo').textContent = `Tổng số tài khoản: ${ds.length}`;
   if (ds.length === 0) {
-    document.getElementById('list').innerHTML = '<p style="color:rgba(255,255,255,0.4)">Chưa có ai đăng nhập. Hãy mở trang register.html để tạo tài khoản test trước.</p>';
+    document.getElementById('list').innerHTML = '<p style="color:rgba(255,255,255,0.4)">Chưa có ai đăng nhập.</p>';
     return;
   }
 
@@ -201,10 +294,10 @@ async function capKey(deviceId, username) {
 
     if (!patchRes.ok) {
       const text = await patchRes.text();
-      throw new Error('Lỗi lưu key vào tài khoản: HTTP ' + patchRes.status + ' - ' + text);
+      throw new Error('Lỗi lưu key: HTTP ' + patchRes.status + ' - ' + text);
     }
 
-    alert(`✅ Đã cấp KEY cho ${username}:\n\n${newKey}\n\nThời hạn: ${durationText}\nHết hạn lúc: ${expDate.toLocaleString('vi-VN')}\n\nNgười dùng chỉ cần mở tool, bấm vào thông báo màu xanh là dùng được luôn.`);
+    alert(`✅ Đã cấp KEY cho ${username}:\n\n${newKey}\n\nThời hạn: ${durationText}\nHết hạn lúc: ${expDate.toLocaleString('vi-VN')}`);
     loadUsers();
   } catch (e) {
     alert('Lỗi cấp key: ' + e.message);
@@ -232,15 +325,18 @@ async function revokeKey(deviceId, username) {
       body: JSON.stringify({ active_key: null, key_duration_text: null })
     });
 
-    alert('✅ Đã thu hồi KEY. Người dùng sẽ bị khóa trong tối đa 60 giây.');
+    alert('✅ Đã thu hồi KEY.');
     loadUsers();
   } catch (e) {
     alert('Lỗi thu hồi: ' + e.message);
   }
 }
 
+// ================== KHỞI ĐỘNG ==================
 loadUsers();
+loadPayments();
 setInterval(loadUsers, 10000);
+setInterval(loadPayments, 10000);
 </script>
 </body>
 </html>
