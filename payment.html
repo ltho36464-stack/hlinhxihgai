@@ -3,25 +3,38 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>NẠP TIỀN - BACCARAT TOOL</title>
+  <title>NẠP TIỀN / MUA KEY - BACCARAT TOOL</title>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
     body { background: #0b0f14; color: #fff; font-family: 'VT323', monospace; padding: 20px; display: flex; flex-direction: column; align-items: center; }
-    h1 { color: #00e5ff; font-size: 2rem; margin-bottom: 10px; text-transform: uppercase; }
-    .box { background: #1a2332; border: 3px solid #4169e1; padding: 20px; max-width: 400px; width: 100%; box-shadow: 6px 6px 0 #1e3a8a; margin-bottom: 14px; }
+    h1 { color: #00e5ff; font-size: 2rem; margin-bottom: 10px; text-transform: uppercase; text-align: center; }
+    .box { background: #1a2332; border: 3px solid #4169e1; padding: 20px; max-width: 440px; width: 100%; box-shadow: 6px 6px 0 #1e3a8a; margin-bottom: 14px; }
     .qr-img { width: 100%; max-width: 280px; display: block; margin: 10px auto; background: #fff; padding: 8px; }
     .info { font-size: 1.1rem; margin: 6px 0; }
     .info b { color: #ffb44d; }
-    input, select { width: 100%; padding: 10px; margin: 8px 0; background: #0b0f14; border: 2px solid #4169e1; color: #00e5ff; font-size: 1.1rem; font-family: 'VT323', monospace; outline: none; }
+    input { width: 100%; padding: 10px; margin: 8px 0; background: #0b0f14; border: 2px solid #4169e1; color: #00e5ff; font-size: 1.1rem; font-family: 'VT323', monospace; outline: none; }
     button { width: 100%; padding: 12px; background: #22c55e; border: 2px solid #166534; color: #fff; font-weight: 700; font-size: 1.2rem; font-family: 'VT323', monospace; cursor: pointer; box-shadow: 3px 3px 0 #166534; text-transform: uppercase; margin-top: 8px; }
     button:active { transform: translate(2px, 2px); box-shadow: 1px 1px 0 #166534; }
-    .quick-amt { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 8px; }
-    .quick-amt button { flex: 1; padding: 8px 4px; background: #4169e1; border-color: #1e3a8a; font-size: 1rem; margin: 0; }
+
+    .pkg-title { color: #00e5ff; font-size: 1.2rem; margin: 14px 0 8px; text-transform: uppercase; }
+    .pkg-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .pkg-btn {
+      background: #0b0f14; border: 2px solid #4169e1; color: #fff;
+      padding: 12px 6px; font-family: 'VT323', monospace;
+      font-size: 1.1rem; font-weight: 700; cursor: pointer;
+      box-shadow: 3px 3px 0 #1e3a8a; text-align: center;
+      transition: all 0.1s;
+    }
+    .pkg-btn:active { transform: translate(2px, 2px); box-shadow: 1px 1px 0 #1e3a8a; }
+    .pkg-btn .pkg-dur { color: #00e5ff; font-size: 1.25rem; display: block; }
+    .pkg-btn .pkg-price { color: #ffb44d; font-size: 1.15rem; display: block; }
+    .pkg-btn.selected { border-color: #22c55e; box-shadow: 0 0 10px #22c55e; background: #143a26; }
+
     .msg { text-align: center; margin-top: 10px; font-size: 1.1rem; }
   </style>
 </head>
 <body>
-<h1>💳 NẠP TIỀN TOOL</h1>
+<h1>💳 NẠP TIỀN / MUA KEY</h1>
 
 <div class="box">
   <div class="info">Chủ TK: <b>LE HUU THO</b></div>
@@ -30,14 +43,32 @@
   <label>Tên đăng nhập của bạn:</label>
   <input id="payUser" placeholder="VD: ltho09" />
 
-  <label>Chọn số tiền nạp:</label>
-  <div class="quick-amt">
-    <button onclick="setAmt(50000)">50K</button>
-    <button onclick="setAmt(100000)">100K</button>
-    <button onclick="setAmt(200000)">200K</button>
-    <button onclick="setAmt(500000)">500K</button>
+  <div class="pkg-title">🎁 Chọn gói KEY muốn mua:</div>
+  <div class="pkg-grid">
+    <button class="pkg-btn" onclick="selectPkg(1, 'hours', 20000)">
+      <span class="pkg-dur">1 Giờ</span>
+      <span class="pkg-price">20.000 đ</span>
+    </button>
+    <button class="pkg-btn" onclick="selectPkg(1, 'days', 40000)">
+      <span class="pkg-dur">1 Ngày</span>
+      <span class="pkg-price">40.000 đ</span>
+    </button>
+    <button class="pkg-btn" onclick="selectPkg(3, 'days', 60000)">
+      <span class="pkg-dur">3 Ngày</span>
+      <span class="pkg-price">60.000 đ</span>
+    </button>
+    <button class="pkg-btn" onclick="selectPkg(7, 'days', 80000)">
+      <span class="pkg-dur">7 Ngày</span>
+      <span class="pkg-price">80.000 đ</span>
+    </button>
+    <button class="pkg-btn" style="grid-column: span 2;" onclick="selectPkg(30, 'days', 350000)">
+      <span class="pkg-dur">30 Ngày</span>
+      <span class="pkg-price">350.000 đ</span>
+    </button>
   </div>
-  <input id="payAmount" type="number" placeholder="Hoặc nhập số tiền" oninput="updateQR()" />
+
+  <div class="pkg-title">💵 Hoặc nhập số tiền khác:</div>
+  <input id="payAmount" type="number" placeholder="Nhập số tiền (VNĐ)" oninput="updateQR()" />
 
   <div id="qrWrap" style="display:none;">
     <img id="qrImg" class="qr-img" src="" alt="QR chuyển khoản" />
@@ -45,8 +76,8 @@
     <div class="info" style="text-align:center;">Số tiền: <b id="qrAmount"></b> đ</div>
   </div>
 
-  <button onclick="updateQR()">TẠO QR CHUYỂN KHOẢN</button>
-  <button onclick="confirmPayment()">TÔI ĐÃ CHUYỂN KHOẢN</button>
+  <!-- Nút xác nhận chuyển khoản -->
+  <button id="btnConfirmTransfer" onclick="confirmPayment()" disabled style="opacity:0.5;">✅ TÔI ĐÃ CHUYỂN KHOẢN XONG</button>
   <div id="payMsg" class="msg"></div>
 </div>
 
@@ -54,22 +85,41 @@
 const SUPABASE_URL = 'https://cvcpbugxgwkmeecuhlpm.supabase.co';
 const SUPABASE_ANON_KEY = 'sb_publishable_RI9sSKanmg0zXVDNJMsGzQ_XYmR78H4';
 
-// ============================================================
-// THÔNG TIN CHUYỂN KHOẢN MOMO
-// ============================================================
-const BANK_ID = 'MOMO';             // Momo -> VietQR hỗ trợ 'MOMO'
-const ACCOUNT_NO = '0368201636';    // Số điện thoại Momo
+const BANK_ID = 'MOMO';
+const ACCOUNT_NO = '0368201636';
 const ACCOUNT_NAME = 'LE HUU THO';
-// ============================================================
 
-function setAmt(v) {
-  document.getElementById('payAmount').value = v;
+let selectedPackage = null;
+let qrCreated = false;
+let transferred = false;
+
+// Chọn gói KEY
+function selectPkg(days, unit, price) {
+  selectedPackage = { days, unit, price };
+
+  document.querySelectorAll('.pkg-btn').forEach(b => b.classList.remove('selected'));
+  document.querySelectorAll('.pkg-btn').forEach(b => {
+    if (b.getAttribute('onclick').includes(`${days}, '${unit}', ${price}`)) {
+      b.classList.add('selected');
+    }
+  });
+
+  document.getElementById('payAmount').value = price;
+  qrCreated = false;
+  transferred = false;
   updateQR();
 }
 
 function updateQR() {
   const username = document.getElementById('payUser').value.trim();
   const amount = parseFloat(document.getElementById('payAmount').value);
+
+  qrCreated = false;
+  transferred = false;
+
+  const btn = document.getElementById('btnConfirmTransfer');
+  btn.disabled = true;
+  btn.style.opacity = '0.5';
 
   if (!username) {
     document.getElementById('payMsg').style.color = '#ff3b3b';
@@ -78,7 +128,7 @@ function updateQR() {
   }
   if (!amount || amount <= 0) {
     document.getElementById('payMsg').style.color = '#ff3b3b';
-    document.getElementById('payMsg').textContent = 'Chọn hoặc nhập số tiền!';
+    document.getElementById('payMsg').textContent = 'Chọn gói hoặc nhập số tiền!';
     return;
   }
 
@@ -90,8 +140,12 @@ function updateQR() {
   document.getElementById('qrAmount').textContent = Number(amount).toLocaleString('vi-VN');
   document.getElementById('qrWrap').style.display = 'block';
 
+  qrCreated = true;
+  btn.disabled = false;
+  btn.style.opacity = '1';
+
   document.getElementById('payMsg').style.color = '#4ade80';
-  document.getElementById('payMsg').textContent = '✅ Quét QR để chuyển khoản đúng số tiền!';
+  document.getElementById('payMsg').textContent = '👉 Hãy quét QR để chuyển khoản, sau đó bấm "TÔI ĐÃ CHUYỂN KHOẢN XONG".';
 }
 
 async function confirmPayment() {
@@ -105,6 +159,22 @@ async function confirmPayment() {
     return;
   }
 
+  if (!qrCreated) {
+    msg.style.color = '#ff3b3b';
+    msg.textContent = '⚠️ Bạn chưa tạo QR chuyển khoản!';
+    return;
+  }
+
+  if (!transferred) {
+    const ok = confirm('Bạn đã thực sự chuyển khoản chưa?\n\nNếu chưa chuyển thì đừng bấm xác nhận.');
+    if (!ok) {
+      msg.style.color = '#ff3b3b';
+      msg.textContent = '⚠️ Bạn chưa chuyển khoản thì chưa thể gửi duyệt.';
+      return;
+    }
+    transferred = true;
+  }
+
   try {
     const res = await fetch(`${SUPABASE_URL}/rest/v1/payments`, {
       method: 'POST',
@@ -115,7 +185,9 @@ async function confirmPayment() {
       body: JSON.stringify({
         username: username,
         amount: amount,
-        content: 'NAP ' + username,
+        content: selectedPackage
+          ? `NAP ${username} - Gói ${selectedPackage.days} ${selectedPackage.unit === 'hours' ? 'giờ' : 'ngày'}`
+          : 'NAP ' + username,
         method: 'MOMO',
         status: 'pending'
       })
@@ -124,7 +196,9 @@ async function confirmPayment() {
     if (!res.ok) throw new Error('HTTP ' + res.status);
 
     msg.style.color = '#4ade80';
-    msg.textContent = '✅ Đã gửi thông báo nạp tiền! Đợi admin xác nhận và cấp KEY.';
+    msg.textContent = '✅ Đã gửi yêu cầu nạp tiền! Đang chờ admin duyệt và cấp KEY...';
+    document.getElementById('btnConfirmTransfer').disabled = true;
+    document.getElementById('btnConfirmTransfer').style.opacity = '0.5';
   } catch (e) {
     msg.style.color = '#ff3b3b';
     msg.textContent = 'Lỗi: ' + e.message;
