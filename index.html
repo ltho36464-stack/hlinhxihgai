@@ -1,4 +1,11 @@
 <!DOCTYPE html>
+<!--
+    ============================================================
+    lehuuthoo BACCARAT - Cong cu du doan Baccarat (Banker/Player)
+    Ban quyen: TELE @hlinh0
+    Thuat toan: Multi-Pattern Detection Engine (MPDE) v3
+    ============================================================
+-->
 <html lang="vi">
 <head>
     <meta charset="UTF-8">
@@ -171,8 +178,20 @@
 #hthoKeyBtn:active{transform:translate(4px, 4px);box-shadow:0px 0px 0px #1e3a8a;}
 #hthoKeyBtn:disabled{opacity:.5;cursor:not-allowed;transform:none;box-shadow:4px 4px 0px #1e3a8a;}
 .hthoKeyMsg{min-height:24px;margin-top:15px;font-size:1.2rem;font-weight:400;color:#ff3b3b;transition:all 0.3s;text-align:center;}
-#hthoKeyContact{display:block;text-align:center;margin-top:25px;padding:10px;color:#fff;background:#0b0f14;border:2px solid #aeb8ca;border-radius:0;text-decoration:none;font-size:1.2rem;font-family:'VT323', monospace;box-shadow:3px 3px 0px #aeb8ca;transition:all 0.1s;}
-#hthoKeyContact:active{transform:translate(3px, 3px);box-shadow:0px 0px 0px #aeb8ca;}
+
+/* NÚT NẠP TIỀN / MUA KEY */
+#hthoKeyContact{
+  display:block;text-align:center;margin-top:20px;padding:12px;
+  color:#fff;background:#22c55e;
+  border:2px solid #166534;border-radius:0;
+  text-decoration:none;font-size:1.3rem;font-weight:700;
+  font-family:'VT323', monospace;
+  box-shadow:3px 3px 0px #166534;
+  transition:all 0.1s;
+  cursor:pointer;
+}
+#hthoKeyContact:active{transform:translate(3px, 3px);box-shadow:0px 0px 0px #166534;}
+
 #hthoKeyBadge{margin-top:30px;color:#4a5c7a;font-size:1rem;text-align:center;text-transform:uppercase;letter-spacing:1px;}
 body.hthoLocked{overflow:hidden}
 </style>
@@ -207,7 +226,10 @@ document.getElementById('userLabel').textContent = '👤 ' + (sessionStorage.get
     <input id="hthoKeyInput" type="text" inputmode="text" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="HTHO-XXXXXXXX">
     <button id="hthoKeyBtn" type="button">XÁC MINH</button>
     <div id="hthoKeyMsg" class="hthoKeyMsg"></div>
-    <a id="hthoKeyContact" href="https://t.me/hlinh0" target="_blank" rel="noopener noreferrer">[ LIÊN HỆ MUA KEY: @hlinh0 ]</a>
+
+    <!-- NÚT NẠP TIỀN / MUA KEY -->
+    <a id="hthoKeyContact" href="payment.html">💳 NẠP TIỀN / MUA KEY</a>
+
     <div id="hthoKeyBadge">Bảo vệ bởi HTHO SERVER</div>
   </div>
 </div>
@@ -292,9 +314,6 @@ document.getElementById('userLabel').textContent = '👤 ' + (sessionStorage.get
 </div>
 
 <script>
-    // ============================================================
-    // MPDE v3 - Multi-Pattern Detection Engine
-    // ============================================================
     const WEIGHT_CONFIG = {
         STREAK_FOLLOW_MIN: 4,
         STREAK_BREAK_EQ: 3,
@@ -910,7 +929,6 @@ document.getElementById('userLabel').textContent = '👤 ' + (sessionStorage.get
       const row = Array.isArray(data) ? data[0] : data;
       if (!row || row.ok !== true) { if(!silent) setMessage(row && row.message ? row.message : 'KEY không hợp lệ.'); return false; }
       currentKey = key;
-      // LƯU KEY VÀO THIẾT BỊ ĐỂ LẦN SAU KHÔNG CẦN NHẬP LẠI
       localStorage.setItem(KEY_STORAGE, key);
       gate.style.display='none'; document.body.classList.remove('hthoLocked');
       if(!silent) setMessage('KEY hợp lệ.', true);
@@ -924,16 +942,12 @@ document.getElementById('userLabel').textContent = '👤 ' + (sessionStorage.get
   function lock(reason){
     gate.style.display='flex'; document.body.classList.add('hthoLocked');
     setMessage(reason || 'KEY không còn hợp lệ.');
-    // XÓA KEY ĐÃ LƯU KHI BỊ KHÓA / THU HỒI / HẾT HẠN
     input.value=''; currentKey=''; localStorage.removeItem(KEY_STORAGE); input.focus();
   }
 
   btn.addEventListener('click', function(){ validate(input.value,false); });
   input.addEventListener('keydown', function(e){ if(e.key==='Enter') validate(input.value,false); });
 
-  // ============================================================
-  // TỰ ĐỘNG KIỂM TRA KEY ĐÃ LƯU KHI MỞ LẠI TOOL
-  // ============================================================
   const saved = localStorage.getItem(KEY_STORAGE);
   if(saved) input.value = saved;
   validate(saved || '', true).then(ok=>{
@@ -942,7 +956,6 @@ document.getElementById('userLabel').textContent = '👤 ' + (sessionStorage.get
       if(!saved) setMessage('Nhập KEY để tiếp tục.');
       input.focus();
     } else {
-      // Kiểm tra định kỳ mỗi 60s. Nếu bị thu hồi/hết hạn -> khóa ngay
       checkTimer=setInterval(async()=>{
         const good = await validate(currentKey, true);
         if(!good) lock('KEY đã hết hạn hoặc bị thu hồi.');
@@ -950,16 +963,11 @@ document.getElementById('userLabel').textContent = '👤 ' + (sessionStorage.get
     }
   });
 
-  // ============================================================
-  // LẤY KEY ADMIN ĐÃ CẤP CHO TÀI KHOẢN + HIỆN NGAY TRONG KHUNG KEY
-  // ============================================================
   let lastShownKey = null;
 
   async function checkAssignedKey() {
     const username = sessionStorage.getItem('htho_current_user');
     if (!username) return;
-
-    // Nếu đã có key hợp lệ trong máy thì bỏ qua
     if (gate.style.display === 'none') return;
 
     try {
@@ -996,7 +1004,6 @@ document.getElementById('userLabel').textContent = '👤 ' + (sessionStorage.get
               const ok = await validate(key, false);
               if (ok) {
                 detail.style.display = 'none';
-                // Lưu key vào máy để lần sau không cần nhập lại
                 localStorage.setItem(KEY_STORAGE, key);
               } else {
                 detail.innerHTML = '❌ KEY KHÔNG HỢP LỆ HOẶC ĐÃ HẾT HẠN';
