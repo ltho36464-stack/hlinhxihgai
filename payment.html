@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>NẠP TIỀN - BACCARAT TOOL</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { background: #0b0f14; color: #fff; font-family: 'VT323', monospace; padding: 20px; display: flex; flex-direction: column; align-items: center; }
+    h1 { color: #00e5ff; font-size: 2rem; margin-bottom: 10px; text-transform: uppercase; }
+    .box { background: #1a2332; border: 3px solid #4169e1; padding: 20px; max-width: 400px; width: 100%; box-shadow: 6px 6px 0 #1e3a8a; margin-bottom: 14px; }
+    .qr-img { width: 100%; max-width: 280px; display: block; margin: 10px auto; background: #fff; padding: 8px; }
+    .info { font-size: 1.1rem; margin: 6px 0; }
+    .info b { color: #ffb44d; }
+    input, select { width: 100%; padding: 10px; margin: 8px 0; background: #0b0f14; border: 2px solid #4169e1; color: #00e5ff; font-size: 1.1rem; font-family: 'VT323', monospace; outline: none; }
+    button { width: 100%; padding: 12px; background: #22c55e; border: 2px solid #166534; color: #fff; font-weight: 700; font-size: 1.2rem; font-family: 'VT323', monospace; cursor: pointer; box-shadow: 3px 3px 0 #166534; text-transform: uppercase; margin-top: 8px; }
+    button:active { transform: translate(2px, 2px); box-shadow: 1px 1px 0 #166534; }
+    .quick-amt { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 8px; }
+    .quick-amt button { flex: 1; padding: 8px 4px; background: #4169e1; border-color: #1e3a8a; font-size: 1rem; margin: 0; }
+    .msg { text-align: center; margin-top: 10px; font-size: 1.1rem; }
+  </style>
+</head>
+<body>
+<h1>💳 NẠP TIỀN TOOL</h1>
+
+<div class="box">
+  <div class="info">Chủ TK: <b>LE HUU THO</b></div>
+  <div class="info">Ngân hàng/Ví: <b>MB BANK / MOMO</b></div>
+
+  <label>Tên đăng nhập của bạn:</label>
+  <input id="payUser" placeholder="VD: ltho09" />
+
+  <label>Chọn số tiền nạp:</label>
+  <div class="quick-amt">
+    <button onclick="setAmt(50000)">50K</button>
+    <button onclick="setAmt(100000)">100K</button>
+    <button onclick="setAmt(200000)">200K</button>
+    <button onclick="setAmt(500000)">500K</button>
+  </div>
+  <input id="payAmount" type="number" placeholder="Hoặc nhập số tiền" oninput="updateQR()" />
+
+  <div id="qrWrap" style="display:none;">
+    <img id="qrImg" class="qr-img" src="" alt="QR chuyển khoản" />
+    <div class="info" style="text-align:center;">Nội dung CK: <b id="qrContent"></b></div>
+    <div class="info" style="text-align:center;">Số tiền: <b id="qrAmount"></b> đ</div>
+  </div>
+
+  <button onclick="updateQR()">TẠO QR CHUYỂN KHOẢN</button>
+  <button onclick="confirmPayment()">TÔI ĐÃ CHUYỂN KHOẢN</button>
+  <div id="payMsg" class="msg"></div>
+</div>
+
+<script>
+const SUPABASE_URL = 'https://cvcpbugxgwkmeecuhlpm.supabase.co';
+const SUPABASE_ANON_KEY = 'sb_publishable_RI9sSKanmg0zXVDNJMsGzQ_XYmR78H4';
+
+// ============================================================
+// CHỈ SỬA 3 DÒNG NÀY THÀNH THÔNG TIN THẬT CỦA BẠN
+// ============================================================
+const BANK_ID = 'MB';               // 'MB', 'VCB', 'ACB', 'MOMO'...
+const ACCOUNT_NO = '0123456789';    // Số TK hoặc SĐT Momo
+const ACCOUNT_NAME = 'LE HUU THO';  // Tên chủ tài khoản
+// ============================================================
+
+function setAmt(v) {
+  document.getElementById('payAmount').value = v;
+  updateQR();
+}
+
+function updateQR() {
+  const username = document.getElementById('payUser').value.trim();
+  const amount = parseFloat(document.getElementById('payAmount').value);
+
+  if (!username) {
+    document.getElementById('payMsg').style.color = '#ff3b3b';
+    document.getElementById('payMsg').textContent = 'Nhập tên đăng nhập trước!';
+    return;
+  }
+  if (!amount || amount <= 0) {
+    document.getElementById('payMsg').style.color = '#ff3b3b';
+    document.getElementById('payMsg').textContent = 'Chọn hoặc nhập số tiền!';
+    return;
+  }
+
+  const content = 'NAP ' + username;
+  const qrUrl = `https://img.vietqr.io/image/${BANK_ID}-${ACCOUNT_NO}-compact2.png?amount=${amount}&addInfo=${encodeURIComponent(content)}&accountName=${encodeURIComponent(ACCOUNT_NAME)}`;
+
+  document.getElementById('qrImg').src = qrUrl;
+  document.getElementById('qrContent').textContent = content;
+  document.getElementById('qrAmount').textContent = Number(amount).toLocaleString('vi-VN');
+  document.getElementById('qrWrap').style.display = 'block';
+
+  document.getElementById('payMsg').style.color = '#4ade80';
+  document.getElementById('payMsg').textContent = '✅ Quét QR để chuyển khoản đúng số tiền!';
+}
+
+async function confirmPayment() {
+  const username = document.getElementById('payUser').value.trim();
+  const amount = parseFloat(document.getElementById('payAmount').value);
+  const msg = document.getElementById('payMsg');
+
+  if (!username || !amount || amount <= 0) {
+    msg.style.color = '#ff3b3b';
+    msg.textContent = 'Nhập đủ tên đăng nhập và số tiền!';
+    return;
+  }
+
+  try {
+    const res = await fetch(`${SUPABASE_URL}/rest/v1/payments`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'apikey': SUPABASE_ANON_KEY
+      },
+      body: JSON.stringify({
+        username: username,
+        amount: amount,
+        content: 'NAP ' + username,
+        method: 'QR',
+        status: 'pending'
+      })
+    });
+
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+
+    msg.style.color = '#4ade80';
+    msg.textContent = '✅ Đã gửi thông báo nạp tiền! Đợi admin xác nhận và cấp KEY.';
+  } catch (e) {
+    msg.style.color = '#ff3b3b';
+    msg.textContent = 'Lỗi: ' + e.message;
+  }
+}
+</script>
+</body>
+</html>
