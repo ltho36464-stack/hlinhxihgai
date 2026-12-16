@@ -747,6 +747,7 @@ document.getElementById('userLabel').textContent = '👤 ' + (sessionStorage.get
         lichSuDuDoanHienThi = localData.history || [];
         pipState.table = currentTable; pipState.phien = '--'; pipState.huong = null; pipState.conf = 0; pipState.pattern = '';
         capNhatWinLose(); veLichSu(); capNhatVongTron(null, '', 0);
+        chuanBiPiP();
         statusTextEl.textContent = 'Đang phân tích...';
         tableListScreenEl.style.display = 'none';
         predictScreenWrapEl.classList.add('show');
@@ -925,28 +926,43 @@ document.getElementById('userLabel').textContent = '👤 ' + (sessionStorage.get
         pipTimer = setInterval(veKhungPiP, 500);
     }
 
-    async function batTatPiP() {
+    // Chạy sẵn video + âm thanh ngay lúc người dùng bấm chọn bàn (đang có thao tác chạm)
+    function chuanBiPiP() {
         try {
             khoiTaoPiP();
-            if (pipAudioCtx && pipAudioCtx.state === 'suspended') await pipAudioCtx.resume();
+            if (pipAudioCtx && pipAudioCtx.state === 'suspended') pipAudioCtx.resume();
+            if (pipVideo.paused) { const pr = pipVideo.play(); if (pr && pr.catch) pr.catch(() => {}); }
+        } catch (e) { console.log('[PiP] chuanBi loi:', e); }
+    }
+    document.addEventListener('click', function once() {
+        chuanBiPiP(); document.removeEventListener('click', once);
+    }, { once: true });
 
-            if (document.pictureInPictureElement) { await document.exitPictureInPicture(); return; }
+    // KHÔNG dùng await trước khi gọi PiP, nếu không iOS sẽ báo "not triggered by a user activation"
+    function batTatPiP() {
+        try {
+            chuanBiPiP();
+
+            if (document.pictureInPictureElement) { document.exitPictureInPicture(); return; }
             if (pipVideo.webkitPresentationMode === 'picture-in-picture') {
                 pipVideo.webkitSetPresentationMode('inline'); return;
             }
 
             veKhungPiP();
-            await pipVideo.play();
-            if (pipVideo.requestPictureInPicture) {
-                await pipVideo.requestPictureInPicture();
-                pipBtnEl.classList.add('pip-on'); pipBtnEl.textContent = '🪟 TẮT PiP';
-            } else if (pipVideo.webkitSetPresentationMode) {
+
+            if (pipVideo.webkitSetPresentationMode &&
+                (!pipVideo.webkitSupportsPresentationMode || pipVideo.webkitSupportsPresentationMode('picture-in-picture'))) {
                 pipVideo.webkitSetPresentationMode('picture-in-picture');
+                pipBtnEl.classList.add('pip-on'); pipBtnEl.textContent = '🪟 TẮT PiP';
+            } else if (pipVideo.requestPictureInPicture) {
+                pipVideo.requestPictureInPicture().then(() => {
+                    pipBtnEl.classList.add('pip-on'); pipBtnEl.textContent = '🪟 TẮT PiP';
+                }).catch(e => alert('Không bật được PiP: ' + e.message + '\nHãy bấm nút PiP thêm 1 lần nữa.'));
             } else {
                 alert('Trình duyệt này không hỗ trợ PiP.');
             }
         } catch (e) {
-            alert('Không bật được PiP: ' + e.message);
+            alert('Không bật được PiP: ' + e.message + '\nHãy bấm nút PiP thêm 1 lần nữa.');
         }
     }
     pipBtnEl.addEventListener('click', e => { e.stopPropagation(); batTatPiP(); });
