@@ -25,7 +25,7 @@
 
 <div class="box">
   <div class="info">Chủ TK: <b>LE HUU THO</b></div>
-  <div class="info">Ngân hàng/Ví: <b>MB BANK / MOMO</b></div>
+  <div class="info">Số Momo/Ngân hàng: <b>0368201636</b></div>
 
   <label>Tên đăng nhập của bạn:</label>
   <input id="payUser" placeholder="VD: ltho09" />
@@ -55,11 +55,11 @@ const SUPABASE_URL = 'https://cvcpbugxgwkmeecuhlpm.supabase.co';
 const SUPABASE_ANON_KEY = 'sb_publishable_RI9sSKanmg0zXVDNJMsGzQ_XYmR78H4';
 
 // ============================================================
-// CHỈ SỬA 3 DÒNG NÀY THÀNH THÔNG TIN THẬT CỦA BẠN
+// THÔNG TIN CHUYỂN KHOẢN MOMO
 // ============================================================
-const BANK_ID = 'MB';               // 'MB', 'VCB', 'ACB', 'MOMO'...
-const ACCOUNT_NO = '0123456789';    // Số TK hoặc SĐT Momo
-const ACCOUNT_NAME = 'LE HUU THO';  // Tên chủ tài khoản
+const BANK_ID = 'MOMO';             // Momo -> VietQR hỗ trợ 'MOMO'
+const ACCOUNT_NO = '0368201636';    // Số điện thoại Momo
+const ACCOUNT_NAME = 'LE HUU THO';
 // ============================================================
 
 function setAmt(v) {
@@ -116,7 +116,7 @@ async function confirmPayment() {
         username: username,
         amount: amount,
         content: 'NAP ' + username,
-        method: 'QR',
+        method: 'MOMO',
         status: 'pending'
       })
     });
