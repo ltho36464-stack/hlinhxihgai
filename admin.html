@@ -30,6 +30,7 @@
     .no { color: #ff3b3b; font-weight: 700; }
     .warn { color: #ffb44d; font-weight: 700; }
     .dev { font-size: 0.8rem; color: #8ea7ff; word-break: break-all; }
+    .keytxt { word-break: break-all; }
     .count { color: #ffb44d; margin-bottom: 10px; font-size: 1.2rem; }
     .section-title { color: #00e5ff; font-size: 1.4rem; margin: 18px 0 8px; text-transform: uppercase; }
   </style>
@@ -98,10 +99,11 @@ function getChosenDuration() {
 
 // ================== XÓA LỊCH SỬ KEY HẾT HẠN / ĐÃ DUYỆT ==================
 async function clearExpiredHistory() {
-  if (!confirm('Bạn có chắc muốn XÓA:\n- Toàn bộ KEY đã hết hạn / bị thu hồi\n- Lịch sử nạp tiền đã cấp (done)\n\n(Dữ liệu không thể khôi phục)')) return;
+  if (!confirm('Bạn có chắc muốn XÓA:\n- Toàn bộ KEY đã hết hạn / bị thu hồi\n- Lịch sử nạp tiền đã cấp (done)\n\n(KEY còn hạn sẽ được giữ nguyên)')) return;
 
   try {
-    const res = await fetch(`${SUPABASE_URL}/rest/v1/keys?or=(active.eq.false,expires_at.lt.${new Date().toISOString()})&select=key`, {
+    const nowIso = new Date().toISOString();
+    const res = await fetch(`${SUPABASE_URL}/rest/v1/keys?or=(active.eq.false,expires_at.lt.${nowIso})&select=key`, {
       headers: { 'apikey': SUPABASE_ANON_KEY }
     });
     if (!res.ok) throw new Error('HTTP ' + res.status);
@@ -113,17 +115,18 @@ async function clearExpiredHistory() {
         method: 'DELETE',
         headers: { 'apikey': SUPABASE_ANON_KEY }
       });
+
+      // Chỉ xóa key hiển thị của những user đang giữ đúng key đã hết hạn
+      await fetch(`${SUPABASE_URL}/rest/v1/app_users?active_key=eq.${encodeURIComponent(k)}`, {
+        method: 'PATCH',
+        headers: HEADERS,
+        body: JSON.stringify({ active_key: null, key_duration_text: null })
+      });
     }
 
-    await fetch(`${SUPABASE_URL}/rest/v1/keys?or=(active.eq.false,expires_at.lt.${new Date().toISOString()})`, {
+    await fetch(`${SUPABASE_URL}/rest/v1/keys?or=(active.eq.false,expires_at.lt.${nowIso})`, {
       method: 'DELETE',
       headers: { 'apikey': SUPABASE_ANON_KEY }
-    });
-
-    await fetch(`${SUPABASE_URL}/rest/v1/app_users?active_key=not.is.null`, {
-      method: 'PATCH',
-      headers: HEADERS,
-      body: JSON.stringify({ active_key: null, key_duration_text: null })
     });
 
     // XÓA LỊCH SỬ NẠP TIỀN ĐÃ CẤP (done)
@@ -143,7 +146,6 @@ async function clearExpiredHistory() {
 // ================== NẠP TIỀN ==================
 async function loadPayments() {
   const el = document.getElementById('paymentsList');
-  el.innerHTML = '<p>Đang tải nạp tiền...</p>';
   try {
     const res = await fetch(`${SUPABASE_URL}/rest/v1/payments?select=*&order=created_at.desc&limit=50`, {
       headers: { 'apikey': SUPABASE_ANON_KEY }
@@ -190,6 +192,9 @@ async function loadPayments() {
 async function confirmPaymentAndCapKey(paymentId, username) {
   if (!confirm(`Xác nhận đã nhận tiền từ ${username}?`)) return;
 
+  const dur = getChosenDuration();
+  if (!dur) return;
+
   try {
     await fetch(`${SUPABASE_URL}/rest/v1/payments?id=eq.${paymentId}`, {
       method: 'PATCH',
@@ -197,9 +202,6 @@ async function confirmPaymentAndCapKey(paymentId, username) {
       body: JSON.stringify({ status: 'done' })
     });
   } catch(e) {}
-
-  const dur = getChosenDuration();
-  if (!dur) return;
 
   try {
     const userRes = await fetch(`${SUPABASE_URL}/rest/v1/app_users?username=eq.${encodeURIComponent(username)}&select=*`, {
@@ -225,7 +227,6 @@ async function confirmPaymentAndCapKey(paymentId, username) {
 
 // ================== NGƯỜI DÙNG ==================
 async function loadUsers() {
-  document.getElementById('list').innerHTML = '<p>Đang tải...</p>';
   try {
     const res = await fetch(`${SUPABASE_URL}/rest/v1/rpc/admin_list_users`, {
       method: 'POST',
@@ -260,19 +261,22 @@ function renderTable(ds) {
 
   ds.forEach(row => {
     let keyCell = `<span class="no">❌ Chưa có key</span>`;
+    const hasKey = !!row.active_key;
 
-    if (row.has_active_key && row.active_key) {
+    if (hasKey) {
       let expInfo = '';
+      let expired = false;
       if (row.key_expires_at) {
         const expDate = new Date(row.key_expires_at);
-        const now = new Date();
-        if (expDate < now) {
-          expInfo = `<br><span class="warn">⚠️ Đã hết hạn lúc ${expDate.toLocaleString('vi-VN')}</span>`;
-        } else {
-          expInfo = `<br><span style="color:#8ea7ff;font-size:0.85rem;">Hết hạn: ${expDate.toLocaleString('vi-VN')}</span>`;
-        }
+        expired = expDate < new Date();
+        expInfo = expired
+          ? `<br><span class="warn">⚠️ Đã hết hạn lúc ${expDate.toLocaleString('vi-VN')}</span>`
+          : `<br><span style="color:#8ea7ff;font-size:0.85rem;">Hết hạn: ${expDate.toLocaleString('vi-VN')}</span>`;
       }
-      keyCell = `<span class="ok">✅ ${row.active_key}</span>${expInfo}`;
+      const durTxt = row.key_duration_text
+        ? `<br><span style="color:#8ea7ff;font-size:0.85rem;">Gói: ${row.key_duration_text}</span>`
+        : '';
+      keyCell = `<span class="keytxt ${expired ? 'warn' : 'ok'}">${expired ? '⚠️' : '✅'} ${row.active_key}</span>${durTxt}${expInfo}`;
     }
 
     const safeUser = (row.username || '').replace(/'/g, "\\'");
@@ -285,7 +289,7 @@ function renderTable(ds) {
       <td>${keyCell}</td>
       <td>
         <button onclick="capKey('${safeDev}', '${safeUser}')">Cấp KEY</button>
-        ${row.has_active_key ? `<button class="danger" onclick="revokeKey('${safeDev}', '${safeUser}')">Thu hồi</button>` : ''}
+        ${hasKey ? `<button class="danger" onclick="revokeKey('${safeDev}', '${safeUser}')">Thu hồi</button>` : ''}
       </td>
     </tr>`;
   });
