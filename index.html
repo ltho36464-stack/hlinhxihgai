@@ -93,6 +93,7 @@
         .ps-change-table-btn { background: #0b0f14; border: 2px solid #4169e1; color: #00e5ff; font-size: 1rem; font-weight: 700; padding: 4px 8px; border-radius: 0; cursor: pointer; white-space: nowrap; box-shadow: 2px 2px 0px #1e3a8a; transition: all 0.1s; }
         body.light-theme .ps-change-table-btn { background: #ffffff; border-color: #0f172a; color: #0f172a; box-shadow: 2px 2px 0px #cbd5e1; }
         .ps-change-table-btn:active { transform: translate(2px, 2px); box-shadow: 0px 0px 0px transparent; }
+        .ps-change-table-btn.pip-on { background: #22c55e; border-color: #166534; color: #000; box-shadow: 2px 2px 0px #166534; }
         .ps-close-btn { width: 30px; height: 30px; flex-shrink: 0; background: #ff3b3b; border: 2px solid #b91c1c; color: #fff; font-size: 1.2rem; font-weight: 700; cursor: pointer; display: flex; align-items: center; justify-content: center; box-shadow: 2px 2px 0px #7f1d1d; transition: all 0.1s; }
         .ps-close-btn:active { transform: translate(2px, 2px); box-shadow: 0px 0px 0px transparent; }
         .ps-body { padding: 20px 12px 0; flex: 1; display: flex; flex-direction: column; align-items: center;}
@@ -264,6 +265,7 @@ document.getElementById('userLabel').textContent = '👤 ' + (sessionStorage.get
             <div class="ps-status-line" id="statusLine">Đang tải...</div>
         </div>
         <div class="ps-title-actions">
+            <button class="ps-change-table-btn" id="pipBtn">🪟 PiP</button>
             <button class="ps-change-table-btn" id="changeTableBtn">Đổi bàn</button>
             <button class="ps-close-btn" id="closeBtn">✕</button>
         </div>
@@ -629,6 +631,8 @@ document.getElementById('userLabel').textContent = '👤 ' + (sessionStorage.get
     }
     function capNhatWinLose() {
         winCountEl.textContent = soWin; loseCountEl.textContent = soLose; tieCountEl.textContent = soTie;
+        pipState.win = soWin; pipState.lose = soLose; pipState.tie = soTie;
+        veKhungPiP();
     }
     function themVaoLichSuHienThi(nhan, duDoan, ketQua) {
         lichSuDuDoanHienThi.push({ nhan, duDoan, ketQua, dung: duDoan === ketQua });
@@ -741,6 +745,7 @@ document.getElementById('userLabel').textContent = '👤 ' + (sessionStorage.get
         const localData = getLocalData(currentTable);
         soWin = localData.win || 0; soLose = localData.lose || 0; soTie = localData.tie || 0;
         lichSuDuDoanHienThi = localData.history || [];
+        pipState.table = currentTable; pipState.phien = '--'; pipState.huong = null; pipState.conf = 0; pipState.pattern = '';
         capNhatWinLose(); veLichSu(); capNhatVongTron(null, '', 0);
         statusTextEl.textContent = 'Đang phân tích...';
         tableListScreenEl.style.display = 'none';
@@ -820,7 +825,131 @@ document.getElementById('userLabel').textContent = '👤 ' + (sessionStorage.get
         duDoanChoIndex = lichSuBP.length;
         hienBongBongDuDoan(lichSuDayDu.length + 1, huongDuDoan, phanTich.confidence);
         statusLineEl.textContent = 'Ván #' + (arrDayDu.length + 1) + ' (kế tiếp)';
+
+        // Cập nhật cửa sổ nổi PiP
+        pipState.table = currentTable;
+        pipState.phien = arrDayDu.length + 1;
+        pipState.huong = phanTich.predict;
+        pipState.conf = phanTich.confidence;
+        pipState.pattern = phanTich.pattern;
+        pipState.win = soWin; pipState.lose = soLose; pipState.tie = soTie;
+        veKhungPiP();
     }
+
+    // ================== PiP (CỬA SỔ NỔI) ==================
+    var pipState = { table: '--', phien: '--', huong: null, conf: 0, pattern: '', win: 0, lose: 0, tie: 0 };
+    var pipCanvas = null, pipCtx = null, pipVideo = null, pipAudioCtx = null, pipTimer = null;
+    const pipBtnEl = document.getElementById('pipBtn');
+
+    function veKhungPiP() {
+        if (!pipCtx) return;
+        const W = pipCanvas.width, H = pipCanvas.height;
+        const c = pipCtx;
+        const laPlayer = pipState.huong === 'PLAYER';
+        const mau = !pipState.huong ? '#ffb44d' : (laPlayer ? '#3bb4ff' : '#ff3b3b');
+
+        c.fillStyle = '#0b0f14'; c.fillRect(0, 0, W, H);
+        c.strokeStyle = mau; c.lineWidth = 6; c.strokeRect(3, 3, W - 6, H - 6);
+
+        c.textBaseline = 'alphabetic';
+        c.font = 'bold 26px VT323, monospace';
+        c.fillStyle = '#00e5ff';
+        c.fillText('BÀN ' + pipState.table, 18, 38);
+        c.fillStyle = '#ffb44d';
+        c.textAlign = 'right';
+        c.fillText('PHIÊN #' + pipState.phien, W - 18, 38);
+        c.textAlign = 'left';
+
+        c.fillStyle = mau;
+        c.font = 'bold 84px VT323, monospace';
+        c.fillText(!pipState.huong ? '...' : (laPlayer ? 'CON' : 'CÁI'), 18, 125);
+
+        c.textAlign = 'right';
+        c.font = 'bold 64px VT323, monospace';
+        c.fillText(pipState.huong ? pipState.conf + '%' : '--%', W - 18, 125);
+        c.textAlign = 'left';
+
+        // Thanh tỉ lệ
+        c.fillStyle = 'rgba(255,255,255,0.12)'; c.fillRect(18, 140, W - 36, 14);
+        c.fillStyle = mau; c.fillRect(18, 140, (W - 36) * (pipState.conf / 100), 14);
+
+        c.font = '22px VT323, monospace';
+        c.fillStyle = 'rgba(255,255,255,0.7)';
+        c.fillText(pipState.pattern || 'Đang phân tích...', 18, 182);
+
+        c.font = 'bold 22px VT323, monospace';
+        c.fillStyle = '#4ade80'; c.fillText('W ' + pipState.win, 18, 218);
+        c.fillStyle = '#f87171'; c.fillText('L ' + pipState.lose, 100, 218);
+        c.fillStyle = '#6bffa0'; c.fillText('H ' + pipState.tie, 182, 218);
+    }
+
+    function khoiTaoPiP() {
+        if (pipVideo) return;
+        pipCanvas = document.createElement('canvas');
+        pipCanvas.width = 360; pipCanvas.height = 240;
+        pipCtx = pipCanvas.getContext('2d');
+        veKhungPiP();
+
+        const stream = pipCanvas.captureStream(15);
+
+        // Âm thanh gần như im lặng để iOS ít treo trang khi ra màn hình chính
+        try {
+            const AC = window.AudioContext || window.webkitAudioContext;
+            pipAudioCtx = new AC();
+            const osc = pipAudioCtx.createOscillator();
+            const gain = pipAudioCtx.createGain();
+            gain.gain.value = 0.001;
+            const dest = pipAudioCtx.createMediaStreamDestination();
+            osc.connect(gain); gain.connect(dest); osc.start();
+            dest.stream.getAudioTracks().forEach(t => stream.addTrack(t));
+        } catch (e) { console.log('[PiP] Không tạo được âm thanh nền:', e); }
+
+        pipVideo = document.createElement('video');
+        pipVideo.srcObject = stream;
+        pipVideo.muted = false;
+        pipVideo.playsInline = true;
+        pipVideo.setAttribute('playsinline', '');
+        pipVideo.style.cssText = 'position:fixed;width:2px;height:2px;opacity:0.01;pointer-events:none;left:0;bottom:0;';
+        document.body.appendChild(pipVideo);
+
+        pipVideo.addEventListener('leavepictureinpicture', () => {
+            pipBtnEl.classList.remove('pip-on'); pipBtnEl.textContent = '🪟 PiP';
+        });
+        pipVideo.addEventListener('webkitpresentationmodechanged', () => {
+            const dangBat = pipVideo.webkitPresentationMode === 'picture-in-picture';
+            pipBtnEl.classList.toggle('pip-on', dangBat);
+            pipBtnEl.textContent = dangBat ? '🪟 TẮT PiP' : '🪟 PiP';
+        });
+
+        // Vẽ lại đều đặn để khung hình luôn được cập nhật
+        pipTimer = setInterval(veKhungPiP, 500);
+    }
+
+    async function batTatPiP() {
+        try {
+            khoiTaoPiP();
+            if (pipAudioCtx && pipAudioCtx.state === 'suspended') await pipAudioCtx.resume();
+
+            if (document.pictureInPictureElement) { await document.exitPictureInPicture(); return; }
+            if (pipVideo.webkitPresentationMode === 'picture-in-picture') {
+                pipVideo.webkitSetPresentationMode('inline'); return;
+            }
+
+            veKhungPiP();
+            await pipVideo.play();
+            if (pipVideo.requestPictureInPicture) {
+                await pipVideo.requestPictureInPicture();
+                pipBtnEl.classList.add('pip-on'); pipBtnEl.textContent = '🪟 TẮT PiP';
+            } else if (pipVideo.webkitSetPresentationMode) {
+                pipVideo.webkitSetPresentationMode('picture-in-picture');
+            } else {
+                alert('Trình duyệt này không hỗ trợ PiP.');
+            }
+        } catch (e) {
+            alert('Không bật được PiP: ' + e.message);
+        }
+    }
+    pipBtnEl.addEventListener('click', e => { e.stopPropagation(); batTatPiP(); });
 
     const tableListScreenEl = document.getElementById('tableListScreen');
     const predictScreenWrapEl = document.getElementById('predictScreenWrap');
