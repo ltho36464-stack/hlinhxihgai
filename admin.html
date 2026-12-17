@@ -33,9 +33,24 @@
     .keytxt { word-break: break-all; }
     .count { color: #ffb44d; margin-bottom: 10px; font-size: 1.2rem; }
     .section-title { color: #00e5ff; font-size: 1.4rem; margin: 18px 0 8px; text-transform: uppercase; }
+    #lockScreen{position:fixed;inset:0;z-index:99999;background:#0b0f14;display:flex;align-items:center;justify-content:center;padding:20px}
+    .lock-card{width:min(360px,92vw);background:#1a2332;border:3px solid #00e5ff;padding:24px}
+    .lock-card h2{color:#00e5ff;margin-bottom:16px;text-transform:uppercase;font-size:1.8rem}
+    .lock-card input{width:100%;background:#0b0f14;border:2px solid #4169e1;color:#00e5ff;padding:12px;font-family:'VT323',monospace;font-size:1.3rem;margin-bottom:14px;outline:none}
+    .lock-card button{width:100%}
+    #lockMsg{color:#ff3b3b;margin-top:12px;min-height:22px;font-size:1.1rem}
   </style>
 </head>
 <body>
+<div id="lockScreen">
+  <div class="lock-card">
+    <h2>🔐 ADMIN</h2>
+    <input type="password" id="adminPassInput" placeholder="Mật khẩu admin" autocomplete="current-password" onkeydown="if(event.key==='Enter')submitPass()">
+    <button onclick="submitPass()">Đăng nhập</button>
+    <div id="lockMsg"></div>
+  </div>
+</div>
+
 <h1>🔐 ADMIN - QUẢN LÝ & CẤP KEY</h1>
 
 <div class="topbar">
@@ -145,6 +160,7 @@ async function clearExpiredHistory() {
 
 // ================== NẠP TIỀN ==================
 async function loadPayments() {
+  if (!ADMIN_PASS) return;
   const el = document.getElementById('paymentsList');
   try {
     const res = await fetch(`${SUPABASE_URL}/rest/v1/payments?select=*&order=created_at.desc&limit=50`, {
@@ -227,11 +243,12 @@ async function confirmPaymentAndCapKey(paymentId, username) {
 
 // ================== NGƯỜI DÙNG ==================
 async function loadUsers() {
+  if (!ADMIN_PASS) return;
   try {
     const res = await fetch(`${SUPABASE_URL}/rest/v1/rpc/admin_list_users`, {
       method: 'POST',
       headers: HEADERS,
-      body: '{}'
+      body: JSON.stringify({ p_pass: ADMIN_PASS })
     });
     if (!res.ok) {
       const text = await res.text();
@@ -240,6 +257,7 @@ async function loadUsers() {
     const ds = await res.json();
     renderTable(ds);
   } catch (e) {
+    if (String(e.message).includes('Sai mat khau')) { lockAdmin('Sai mật khẩu.'); return; }
     document.getElementById('list').innerHTML = `<p style="color:#ff3b3b">Lỗi tải dữ liệu: ${e.message}</p>`;
   }
 }
@@ -319,7 +337,8 @@ async function capKey(deviceId, username) {
       body: JSON.stringify({
         p_device_id: deviceId,
         p_amount: dur.amount,
-        p_unit: dur.unit
+        p_unit: dur.unit,
+        p_pass: ADMIN_PASS
       })
     });
 
@@ -358,7 +377,7 @@ async function revokeKey(deviceId, username) {
     const res = await fetch(`${SUPABASE_URL}/rest/v1/rpc/admin_revoke_key`, {
       method: 'POST',
       headers: HEADERS,
-      body: JSON.stringify({ p_device_id: deviceId })
+      body: JSON.stringify({ p_device_id: deviceId, p_pass: ADMIN_PASS })
     });
 
     if (!res.ok) {
@@ -379,9 +398,50 @@ async function revokeKey(deviceId, username) {
   }
 }
 
+// ================== ĐĂNG NHẬP ADMIN ==================
+let ADMIN_PASS = '';
+
+function lockAdmin(text) {
+  ADMIN_PASS = '';
+  sessionStorage.removeItem('admin_pass');
+  document.getElementById('lockScreen').style.display = 'flex';
+  document.getElementById('lockMsg').textContent = text || '';
+  document.getElementById('adminPassInput').value = '';
+}
+
+async function tryLogin(pass) {
+  try {
+    const res = await fetch(`${SUPABASE_URL}/rest/v1/rpc/admin_list_users`, {
+      method: 'POST',
+      headers: HEADERS,
+      body: JSON.stringify({ p_pass: pass })
+    });
+    if (!res.ok) return false;
+    ADMIN_PASS = pass;
+    sessionStorage.setItem('admin_pass', pass);
+    document.getElementById('lockScreen').style.display = 'none';
+    loadUsers();
+    loadPayments();
+    return true;
+  } catch (e) { return false; }
+}
+
+async function submitPass() {
+  const pass = document.getElementById('adminPassInput').value;
+  if (!pass) return;
+  document.getElementById('lockMsg').textContent = 'Đang kiểm tra...';
+  const ok = await tryLogin(pass);
+  if (!ok) lockAdmin('Sai mật khẩu hoặc lỗi máy chủ.');
+}
+
 // ================== KHỞI ĐỘNG ==================
-loadUsers();
-loadPayments();
+(async function init() {
+  const saved = sessionStorage.getItem('admin_pass');
+  if (saved) {
+    const ok = await tryLogin(saved);
+    if (!ok) lockAdmin('');
+  }
+})();
 setInterval(loadUsers, 10000);
 setInterval(loadPayments, 10000);
 </script>
