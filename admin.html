@@ -33,20 +33,43 @@
     .keytxt { word-break: break-all; }
     .count { color: #ffb44d; margin-bottom: 10px; font-size: 1.2rem; }
     .section-title { color: #00e5ff; font-size: 1.4rem; margin: 18px 0 8px; text-transform: uppercase; }
-    #lockScreen{position:fixed;inset:0;z-index:99999;background:#0b0f14;display:flex;align-items:center;justify-content:center;padding:20px}
-    .lock-card{width:min(360px,92vw);background:#1a2332;border:3px solid #00e5ff;padding:24px}
-    .lock-card h2{color:#00e5ff;margin-bottom:16px;text-transform:uppercase;font-size:1.8rem}
-    .lock-card input{width:100%;background:#0b0f14;border:2px solid #4169e1;color:#00e5ff;padding:12px;font-family:'VT323',monospace;font-size:1.3rem;margin-bottom:14px;outline:none}
-    .lock-card button{width:100%}
-    #lockMsg{color:#ff3b3b;margin-top:12px;min-height:22px;font-size:1.1rem}
+
+    #lockScreen { position: fixed; inset: 0; z-index: 99999; background: #0b0f14; display: flex; align-items: center; justify-content: center; padding: 20px; overflow-y: auto; }
+    .lock-card { width: min(380px, 94vw); background: #1a2332; border: 3px solid #00e5ff; padding: 24px; }
+    .lock-card h2 { color: #00e5ff; margin-bottom: 16px; text-transform: uppercase; font-size: 1.8rem; }
+    .lock-card input[type="email"], .lock-card input[type="password"], .lock-card input[type="text"] { width: 100%; background: #0b0f14; border: 2px solid #4169e1; color: #00e5ff; padding: 12px; font-family: 'VT323', monospace; font-size: 1.3rem; margin-bottom: 14px; outline: none; }
+    .lock-card button { width: 100%; }
+    .lock-note { color: #ffb44d; font-size: 1.1rem; margin-bottom: 10px; line-height: 1.3; }
+    .lock-secret { background: #0b0f14; border: 2px dashed #4169e1; color: #fff; padding: 10px; font-size: 1.3rem; word-break: break-all; margin-bottom: 10px; user-select: all; -webkit-user-select: all; }
+    .lock-link { display: block; color: #00e5ff; margin-bottom: 14px; font-size: 1.1rem; }
+    #lockMsg { color: #ff3b3b; margin-top: 12px; min-height: 22px; font-size: 1.1rem; }
+    #lockMsg.good { color: #22c55e; }
   </style>
 </head>
 <body>
+
 <div id="lockScreen">
   <div class="lock-card">
     <h2>🔐 ADMIN</h2>
-    <input type="password" id="adminPassInput" placeholder="Mật khẩu admin" autocomplete="current-password" onkeydown="if(event.key==='Enter')submitPass()">
-    <button onclick="submitPass()">Đăng nhập</button>
+
+    <div id="stepLogin">
+      <input type="email" id="adminEmail" placeholder="Email admin" autocomplete="username" autocapitalize="off" spellcheck="false">
+      <input type="password" id="adminPassInput" placeholder="Mật khẩu" autocomplete="current-password" onkeydown="if(event.key==='Enter')doLogin()">
+      <button onclick="doLogin()">Đăng nhập</button>
+    </div>
+
+    <div id="stepCode" style="display:none">
+      <div id="enrollBox" style="display:none">
+        <p class="lock-note">Lần đầu: cài mã 2 bước. Mở app Google Authenticator, bấm dấu +, chọn "Nhập khóa thiết lập", rồi dán khóa này (chạm giữ để copy). Hãy lưu khóa này ở nơi an toàn:</p>
+        <div id="enrollSecret" class="lock-secret"></div>
+        <a id="enrollLink" class="lock-link" href="#">Hoặc bấm để mở thẳng trong app xác thực</a>
+      </div>
+      <p class="lock-note" id="codeNote">Nhập mã 6 số trong app xác thực:</p>
+      <input type="text" id="adminCode" inputmode="numeric" pattern="[0-9]*" maxlength="6" autocomplete="one-time-code" placeholder="000000" onkeydown="if(event.key==='Enter')submitCode()">
+      <button onclick="submitCode()">Xác nhận</button>
+      <button class="danger" onclick="lockAdmin('')" style="margin-top:10px">Quay lại</button>
+    </div>
+
     <div id="lockMsg"></div>
   </div>
 </div>
@@ -58,6 +81,7 @@
   <button onclick="loadPayments()">💳 Tải lại nạp tiền</button>
   <button onclick="location.href='index.html'">📱 Mở Tool</button>
   <button class="danger" onclick="clearExpiredHistory()">🗑️ Xóa lịch sử KEY hết hạn / đã duyệt</button>
+  <button class="danger" onclick="logoutAdmin()">🚪 Đăng xuất</button>
 </div>
 
 <div class="config-box">
@@ -91,12 +115,176 @@
 <script>
 const SUPABASE_URL = 'https://cvcpbugxgwkmeecuhlpm.supabase.co';
 const SUPABASE_ANON_KEY = 'sb_publishable_RI9sSKanmg0zXVDNJMsGzQ_XYmR78H4';
+const SESSION_KEY = 'htho_admin_session_v2';
 
-const HEADERS = {
-  'Content-Type': 'application/json',
-  'apikey': SUPABASE_ANON_KEY
-};
+let SESSION = null;        // { access_token, refresh_token, expires_at }
+let UNLOCKED = false;
+let pendingFactorId = null;
 
+// ================== GỌI SUPABASE AUTH / API ==================
+function baseHeaders() {
+  return { 'Content-Type': 'application/json', 'apikey': SUPABASE_ANON_KEY };
+}
+function authHeaders() {
+  return { ...baseHeaders(), 'Authorization': 'Bearer ' + (SESSION ? SESSION.access_token : '') };
+}
+
+async function gotrue(path, method, body, token) {
+  const h = baseHeaders();
+  if (token) h['Authorization'] = 'Bearer ' + token;
+  const r = await fetch(`${SUPABASE_URL}/auth/v1/${path}`, {
+    method,
+    headers: h,
+    body: body ? JSON.stringify(body) : undefined
+  });
+  let data = null;
+  try { data = await r.json(); } catch (e) {}
+  if (!r.ok) {
+    throw new Error((data && (data.msg || data.message || data.error_description || data.error)) || ('HTTP ' + r.status));
+  }
+  return data;
+}
+
+function saveSession(d) {
+  SESSION = {
+    access_token: d.access_token,
+    refresh_token: d.refresh_token,
+    expires_at: Date.now() + ((d.expires_in || 3600) * 1000)
+  };
+  try { sessionStorage.setItem(SESSION_KEY, JSON.stringify(SESSION)); } catch (e) {}
+}
+
+async function refreshIfNeeded() {
+  if (!SESSION) throw new Error('Chua dang nhap');
+  if (SESSION.expires_at - Date.now() > 60000) return;
+  const d = await gotrue('token?grant_type=refresh_token', 'POST', { refresh_token: SESSION.refresh_token });
+  saveSession(d);
+}
+
+async function api(path, options = {}) {
+  await refreshIfNeeded();
+  const res = await fetch(`${SUPABASE_URL}/rest/v1/${path}`, {
+    ...options,
+    headers: { ...authHeaders(), ...(options.headers || {}) }
+  });
+  if (res.status === 401) {
+    lockAdmin('Phiên đã hết hạn, hãy đăng nhập lại.');
+    throw new Error('Phien het han');
+  }
+  return res;
+}
+
+// ================== ĐĂNG NHẬP + 2FA ==================
+function setMsg(text, good) {
+  const el = document.getElementById('lockMsg');
+  el.textContent = text || '';
+  el.className = good ? 'good' : '';
+}
+
+function lockAdmin(text) {
+  UNLOCKED = false;
+  SESSION = null;
+  pendingFactorId = null;
+  try { sessionStorage.removeItem(SESSION_KEY); } catch (e) {}
+  document.getElementById('lockScreen').style.display = 'flex';
+  document.getElementById('stepLogin').style.display = 'block';
+  document.getElementById('stepCode').style.display = 'none';
+  document.getElementById('enrollBox').style.display = 'none';
+  document.getElementById('adminPassInput').value = '';
+  document.getElementById('adminCode').value = '';
+  setMsg(text || '');
+}
+
+async function doLogin() {
+  const email = document.getElementById('adminEmail').value.trim();
+  const pass = document.getElementById('adminPassInput').value;
+  if (!email || !pass) return;
+  setMsg('Đang đăng nhập...', true);
+  try {
+    const d = await gotrue('token?grant_type=password', 'POST', { email, password: pass });
+    saveSession(d);
+    document.getElementById('adminPassInput').value = '';
+    await afterPassword();
+  } catch (e) {
+    setMsg('Đăng nhập thất bại: ' + e.message);
+  }
+}
+
+async function afterPassword() {
+  const user = await gotrue('user', 'GET', null, SESSION.access_token);
+  const factors = user.factors || [];
+  const verified = factors.find(f => f.factor_type === 'totp' && f.status === 'verified');
+
+  document.getElementById('stepLogin').style.display = 'none';
+  document.getElementById('stepCode').style.display = 'block';
+
+  if (verified) {
+    pendingFactorId = verified.id;
+    document.getElementById('enrollBox').style.display = 'none';
+    document.getElementById('codeNote').textContent = 'Nhập mã 6 số trong app xác thực:';
+    setMsg('');
+  } else {
+    // Chưa cài 2FA: xóa các factor dở dang rồi tạo mới
+    for (const f of factors.filter(f => f.status === 'unverified')) {
+      try { await gotrue('factors/' + f.id, 'DELETE', null, SESSION.access_token); } catch (e) {}
+    }
+    const d = await gotrue('factors', 'POST', {
+      factor_type: 'totp',
+      friendly_name: 'admin-' + Date.now(),
+      issuer: 'HTHO Admin'
+    }, SESSION.access_token);
+    pendingFactorId = d.id;
+    document.getElementById('enrollSecret').textContent = d.totp.secret;
+    document.getElementById('enrollLink').href = d.totp.uri;
+    document.getElementById('enrollBox').style.display = 'block';
+    document.getElementById('codeNote').textContent = 'Sau khi thêm, nhập mã 6 số app hiển thị:';
+    setMsg('');
+  }
+  document.getElementById('adminCode').focus();
+}
+
+async function submitCode() {
+  const code = document.getElementById('adminCode').value.trim();
+  if (code.length !== 6 || !pendingFactorId) { setMsg('Nhập đủ 6 số.'); return; }
+  setMsg('Đang xác nhận...', true);
+  try {
+    const ch = await gotrue(`factors/${pendingFactorId}/challenge`, 'POST', {}, SESSION.access_token);
+    const v = await gotrue(`factors/${pendingFactorId}/verify`, 'POST', { challenge_id: ch.id, code }, SESSION.access_token);
+    saveSession(v);
+  } catch (e) {
+    setMsg('Mã không đúng hoặc đã hết hạn: ' + e.message);
+    document.getElementById('adminCode').value = '';
+    return;
+  }
+  try {
+    await enterAdmin();
+  } catch (e) {
+    lockAdmin(e.message);
+  }
+}
+
+async function enterAdmin() {
+  const res = await api('rpc/admin_list_users', { method: 'POST', body: '{}' });
+  if (!res.ok) {
+    const t = await res.text();
+    if (t.includes('Khong co quyen') || res.status === 403 || res.status === 404) {
+      throw new Error('Tài khoản này không có quyền admin hoặc chưa qua bước 2FA.');
+    }
+    throw new Error('Lỗi máy chủ: HTTP ' + res.status);
+  }
+  const ds = await res.json();
+  UNLOCKED = true;
+  document.getElementById('lockScreen').style.display = 'none';
+  renderTable(ds);
+  loadPayments();
+}
+
+async function logoutAdmin() {
+  try { if (SESSION) await gotrue('logout', 'POST', null, SESSION.access_token); } catch (e) {}
+  lockAdmin('Đã đăng xuất.');
+}
+
+// ================== TIỆN ÍCH ==================
 function setQuick(val, unit) {
   document.getElementById('durationInput').value = val;
   document.getElementById('unitSelect').value = unit;
@@ -117,40 +305,16 @@ async function clearExpiredHistory() {
   if (!confirm('Bạn có chắc muốn XÓA:\n- Toàn bộ KEY đã hết hạn / bị thu hồi\n- Lịch sử nạp tiền đã cấp (done)\n\n(KEY còn hạn sẽ được giữ nguyên)')) return;
 
   try {
-    const nowIso = new Date().toISOString();
-    const res = await fetch(`${SUPABASE_URL}/rest/v1/keys?or=(active.eq.false,expires_at.lt.${nowIso})&select=key`, {
-      headers: { 'apikey': SUPABASE_ANON_KEY }
-    });
-    if (!res.ok) throw new Error('HTTP ' + res.status);
-    const expiredKeys = await res.json();
-    const keysToDelete = expiredKeys.map(k => k.key);
-
-    for (const k of keysToDelete) {
-      await fetch(`${SUPABASE_URL}/rest/v1/key_devices?key=eq.${encodeURIComponent(k)}`, {
-        method: 'DELETE',
-        headers: { 'apikey': SUPABASE_ANON_KEY }
-      });
-
-      // Chỉ xóa key hiển thị của những user đang giữ đúng key đã hết hạn
-      await fetch(`${SUPABASE_URL}/rest/v1/app_users?active_key=eq.${encodeURIComponent(k)}`, {
-        method: 'PATCH',
-        headers: HEADERS,
-        body: JSON.stringify({ active_key: null, key_duration_text: null })
-      });
+    const res = await api('rpc/admin_clear_expired', { method: 'POST', body: '{}' });
+    if (!res.ok) {
+      const text = await res.text();
+      throw new Error('HTTP ' + res.status + ' - ' + text);
     }
+    const soKeyXoa = await res.json();
 
-    await fetch(`${SUPABASE_URL}/rest/v1/keys?or=(active.eq.false,expires_at.lt.${nowIso})`, {
-      method: 'DELETE',
-      headers: { 'apikey': SUPABASE_ANON_KEY }
-    });
+    await api('payments?status=eq.done', { method: 'DELETE' });
 
-    // XÓA LỊCH SỬ NẠP TIỀN ĐÃ CẤP (done)
-    await fetch(`${SUPABASE_URL}/rest/v1/payments?status=eq.done`, {
-      method: 'DELETE',
-      headers: { 'apikey': SUPABASE_ANON_KEY }
-    });
-
-    alert(`✅ Đã xóa:\n- ${keysToDelete.length} key hết hạn / thu hồi\n- Toàn bộ lịch sử nạp tiền đã cấp`);
+    alert(`✅ Đã xóa:\n- ${soKeyXoa} key hết hạn / thu hồi\n- Toàn bộ lịch sử nạp tiền đã cấp`);
     loadUsers();
     loadPayments();
   } catch (e) {
@@ -160,12 +324,10 @@ async function clearExpiredHistory() {
 
 // ================== NẠP TIỀN ==================
 async function loadPayments() {
-  if (!ADMIN_PASS) return;
+  if (!UNLOCKED) return;
   const el = document.getElementById('paymentsList');
   try {
-    const res = await fetch(`${SUPABASE_URL}/rest/v1/payments?select=*&order=created_at.desc&limit=50`, {
-      headers: { 'apikey': SUPABASE_ANON_KEY }
-    });
+    const res = await api('payments?select=*&order=created_at.desc&limit=50');
     if (!res.ok) throw new Error('HTTP ' + res.status);
     const ds = await res.json();
 
@@ -212,17 +374,14 @@ async function confirmPaymentAndCapKey(paymentId, username) {
   if (!dur) return;
 
   try {
-    await fetch(`${SUPABASE_URL}/rest/v1/payments?id=eq.${paymentId}`, {
+    await api(`payments?id=eq.${paymentId}`, {
       method: 'PATCH',
-      headers: HEADERS,
       body: JSON.stringify({ status: 'done' })
     });
-  } catch(e) {}
+  } catch (e) {}
 
   try {
-    const userRes = await fetch(`${SUPABASE_URL}/rest/v1/app_users?username=eq.${encodeURIComponent(username)}&select=*`, {
-      headers: { 'apikey': SUPABASE_ANON_KEY }
-    });
+    const userRes = await api(`app_users?username=eq.${encodeURIComponent(username)}&select=*`);
     const users = await userRes.json();
     if (users.length === 0) {
       alert('Không tìm thấy tài khoản ' + username);
@@ -236,28 +395,25 @@ async function confirmPaymentAndCapKey(paymentId, username) {
 
     await capKey(user.device_id, username);
     loadPayments();
-  } catch(e) {
+  } catch (e) {
     alert('Lỗi cấp key: ' + e.message);
   }
 }
 
 // ================== NGƯỜI DÙNG ==================
 async function loadUsers() {
-  if (!ADMIN_PASS) return;
+  if (!UNLOCKED) return;
   try {
-    const res = await fetch(`${SUPABASE_URL}/rest/v1/rpc/admin_list_users`, {
-      method: 'POST',
-      headers: HEADERS,
-      body: JSON.stringify({ p_pass: ADMIN_PASS })
-    });
+    const res = await api('rpc/admin_list_users', { method: 'POST', body: '{}' });
     if (!res.ok) {
       const text = await res.text();
+      if (text.includes('Khong co quyen')) { lockAdmin('Không có quyền admin hoặc chưa qua 2FA.'); return; }
       throw new Error('HTTP ' + res.status + ' - ' + text);
     }
     const ds = await res.json();
     renderTable(ds);
   } catch (e) {
-    if (String(e.message).includes('Sai mat khau')) { lockAdmin('Sai mật khẩu.'); return; }
+    if (!UNLOCKED) return;
     document.getElementById('list').innerHTML = `<p style="color:#ff3b3b">Lỗi tải dữ liệu: ${e.message}</p>`;
   }
 }
@@ -331,14 +487,12 @@ async function capKey(deviceId, username) {
   const durationText = dur.amount + ' ' + (dur.unit === 'hours' ? 'giờ' : 'ngày');
 
   try {
-    const res = await fetch(`${SUPABASE_URL}/rest/v1/rpc/admin_cap_key_cho_device`, {
+    const res = await api('rpc/admin_cap_key_cho_device', {
       method: 'POST',
-      headers: HEADERS,
       body: JSON.stringify({
         p_device_id: deviceId,
         p_amount: dur.amount,
-        p_unit: dur.unit,
-        p_pass: ADMIN_PASS
+        p_unit: dur.unit
       })
     });
 
@@ -349,9 +503,8 @@ async function capKey(deviceId, username) {
 
     const newKey = await res.json();
 
-    const patchRes = await fetch(`${SUPABASE_URL}/rest/v1/app_users?username=eq.${encodeURIComponent(username)}`, {
+    const patchRes = await api(`app_users?username=eq.${encodeURIComponent(username)}`, {
       method: 'PATCH',
-      headers: HEADERS,
       body: JSON.stringify({
         active_key: newKey,
         key_duration_text: durationText
@@ -374,10 +527,9 @@ async function revokeKey(deviceId, username) {
   if (!confirm(`Thu hồi KEY của ${username}?`)) return;
 
   try {
-    const res = await fetch(`${SUPABASE_URL}/rest/v1/rpc/admin_revoke_key`, {
+    const res = await api('rpc/admin_revoke_key', {
       method: 'POST',
-      headers: HEADERS,
-      body: JSON.stringify({ p_device_id: deviceId, p_pass: ADMIN_PASS })
+      body: JSON.stringify({ p_device_id: deviceId })
     });
 
     if (!res.ok) {
@@ -385,9 +537,8 @@ async function revokeKey(deviceId, username) {
       throw new Error('HTTP ' + res.status + ' - ' + text);
     }
 
-    await fetch(`${SUPABASE_URL}/rest/v1/app_users?username=eq.${encodeURIComponent(username)}`, {
+    await api(`app_users?username=eq.${encodeURIComponent(username)}`, {
       method: 'PATCH',
-      headers: HEADERS,
       body: JSON.stringify({ active_key: null, key_duration_text: null })
     });
 
@@ -398,52 +549,18 @@ async function revokeKey(deviceId, username) {
   }
 }
 
-// ================== ĐĂNG NHẬP ADMIN ==================
-let ADMIN_PASS = '';
-
-function lockAdmin(text) {
-  ADMIN_PASS = '';
-  sessionStorage.removeItem('admin_pass');
-  document.getElementById('lockScreen').style.display = 'flex';
-  document.getElementById('lockMsg').textContent = text || '';
-  document.getElementById('adminPassInput').value = '';
-}
-
-async function tryLogin(pass) {
-  try {
-    const res = await fetch(`${SUPABASE_URL}/rest/v1/rpc/admin_list_users`, {
-      method: 'POST',
-      headers: HEADERS,
-      body: JSON.stringify({ p_pass: pass })
-    });
-    if (!res.ok) return false;
-    ADMIN_PASS = pass;
-    sessionStorage.setItem('admin_pass', pass);
-    document.getElementById('lockScreen').style.display = 'none';
-    loadUsers();
-    loadPayments();
-    return true;
-  } catch (e) { return false; }
-}
-
-async function submitPass() {
-  const pass = document.getElementById('adminPassInput').value;
-  if (!pass) return;
-  document.getElementById('lockMsg').textContent = 'Đang kiểm tra...';
-  const ok = await tryLogin(pass);
-  if (!ok) lockAdmin('Sai mật khẩu hoặc lỗi máy chủ.');
-}
-
 // ================== KHỞI ĐỘNG ==================
 (async function init() {
-  const saved = sessionStorage.getItem('admin_pass');
-  if (saved) {
-    const ok = await tryLogin(saved);
-    if (!ok) lockAdmin('');
+  try {
+    const raw = sessionStorage.getItem(SESSION_KEY);
+    if (!raw) return;
+    SESSION = JSON.parse(raw);
+    await enterAdmin();
+  } catch (e) {
+    lockAdmin('');
   }
 })();
-setInterval(loadUsers, 10000);
-setInterval(loadPayments, 10000);
+setInterval(() => { if (UNLOCKED) { loadUsers(); loadPayments(); } }, 10000);
 </script>
 </body>
 </html>
