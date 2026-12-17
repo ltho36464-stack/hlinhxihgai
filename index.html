@@ -22,15 +22,16 @@
         @keyframes burnUp { 0% { transform: translateY(100%) scale(1); opacity: 0; } 20% { opacity: 0.8; } 80% { opacity: 0.6; } 100% { transform: translateY(-100%) scale(2); opacity: 0; } }
 
         * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-tap-highlight-color: transparent; }
-        html, body { width: 100%; height: 100%; font-family: 'VT323', monospace; background: #0b0f14; overflow: hidden; transition: background 0.3s; }
+        html { font-size: 14px; }
+        html, body { width: 100%; height: 100%; font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; background: #0b0f14; overflow: hidden; transition: background 0.3s; }
 
         body.light-theme { background: #f0f4f8; }
         .theme-toggle-btn { position: fixed; top: 12px; right: 12px; width: 40px; height: 40px; background: rgba(255,255,255,0.1); border: 2px solid rgba(255,255,255,0.2); color: #fff; font-size: 1.2rem; display: flex; align-items: center; justify-content: center; cursor: pointer; z-index: 99999; transition: all 0.3s; }
         .theme-toggle-btn:active { transform: scale(0.9); }
         body.light-theme .theme-toggle-btn { background: rgba(0,0,0,0.1); border-color: rgba(0,0,0,0.2); color: #333; }
 
-        #userLabel { position: fixed; top: 4px; left: 4px; z-index: 999999; color: #ffb44d; font-family: 'VT323', monospace; font-size: 14px; background: rgba(0,0,0,0.7); padding: 4px 10px; border: 1px solid #ffb44d; pointer-events: none; }
-        #logoutBtn { position: fixed; top: 4px; left: 110px; z-index: 999999; background: #ff3b3b; color: #fff; border: 1px solid #7f1d1d; font-family: 'VT323', monospace; font-size: 13px; padding: 4px 8px; cursor: pointer; }
+        #userLabel { position: fixed; top: 4px; left: 4px; z-index: 999999; color: #ffb44d; font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; font-size: 14px; background: rgba(0,0,0,0.7); padding: 4px 10px; border: 1px solid #ffb44d; pointer-events: none; }
+        #logoutBtn { position: fixed; top: 4px; left: 110px; z-index: 999999; background: #ff3b3b; color: #fff; border: 1px solid #7f1d1d; font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; font-size: 13px; padding: 4px 8px; cursor: pointer; }
 
         .table-list-screen { position: fixed; inset: 0; z-index: 10000; background: #0b0f14; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 10px; transition: background 0.3s; }
         body.light-theme .table-list-screen { background: #f0f4f8; }
@@ -161,10 +162,9 @@
         .history-empty { text-align: center; color: rgba(255,255,255,0.4); font-size: 1rem; padding: 10px 0; }
         body.light-theme .history-empty { color: rgba(0,0,0,0.4); }
     </style>
-    <link href="https://fonts.googleapis.com/css2?family=VT323&display=swap" rel="stylesheet">
 
 <style id="htho-key-lock-style">
-#hthoKeyGate{position:fixed;inset:0;z-index:2147483647;background:#0b0f14;display:flex;align-items:center;justify-content:center;padding:20px;font-family:'VT323', monospace;color:#fff;overflow:hidden}
+#hthoKeyGate{position:fixed;inset:0;z-index:2147483647;background:#0b0f14;display:flex;align-items:center;justify-content:center;padding:20px;font-family:system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;color:#fff;overflow:hidden}
 #hthoKeyGate::before{content:'';position:absolute;inset:0;background-image:linear-gradient(rgba(65,105,225,0.1) 1px, transparent 1px),linear-gradient(90deg, rgba(65,105,225,0.1) 1px, transparent 1px);background-size:20px 20px;z-index:0;pointer-events:none}
 #hthoKeyCard{position:relative;width:min(360px,92vw);background:#0b0f14;border:3px solid #4169e1;border-radius:0;padding:30px 24px;box-shadow:8px 8px 0px #1e3a8a;text-align:left;z-index:1;}
 #hthoKeyCard h2{margin:0 0 20px;font-size:2rem;font-weight:400;color:#00e5ff;text-transform:uppercase;letter-spacing:2px;border-bottom:2px dashed #4169e1;padding-bottom:10px;}
@@ -172,10 +172,10 @@
 #assignedKeyBox{display:none;background:#22c55e;color:#000;border:2px solid #166534;box-shadow:3px 3px 0 #166534;padding:12px;margin-bottom:16px;cursor:pointer;text-align:center;font-size:1.2rem;font-weight:700;animation:bubblePulse 1.2s infinite;}
 #assignedKeyDetail{display:none;background:#0f172a;color:#00e5ff;border:2px dashed #4169e1;padding:10px;margin-bottom:16px;text-align:center;font-size:1.1rem;cursor:pointer;word-break:break-all;}
 
-#hthoKeyInput{width:100%;box-sizing:border-box;padding:12px 14px;border-radius:0;border:2px solid #4169e1;background:#1a2332;color:#00e5ff;font-size:1.5rem;font-family:'VT323', monospace;outline:none;letter-spacing:2px;transition:all 0.2s;margin-bottom: 20px;}
+#hthoKeyInput{width:100%;box-sizing:border-box;padding:12px 14px;border-radius:0;border:2px solid #4169e1;background:#1a2332;color:#00e5ff;font-size:1.5rem;font-family:system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;outline:none;letter-spacing:2px;transition:all 0.2s;margin-bottom: 20px;}
 #hthoKeyInput::placeholder{color:#4a5c7a}
 #hthoKeyInput:focus{border-color:#00e5ff;box-shadow:4px 4px 0px #00e5ff;background:#0f172a;}
-#hthoKeyBtn{width:100%;padding:14px;border:2px solid #4169e1;border-radius:0;background:#4169e1;color:#fff;font-weight:700;font-size:1.4rem;font-family:'VT323', monospace;cursor:pointer;letter-spacing:2px;text-transform:uppercase;box-shadow:4px 4px 0px #1e3a8a;transition:all 0.1s;}
+#hthoKeyBtn{width:100%;padding:14px;border:2px solid #4169e1;border-radius:0;background:#4169e1;color:#fff;font-weight:700;font-size:1.4rem;font-family:system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;cursor:pointer;letter-spacing:2px;text-transform:uppercase;box-shadow:4px 4px 0px #1e3a8a;transition:all 0.1s;}
 #hthoKeyBtn:active{transform:translate(4px, 4px);box-shadow:0px 0px 0px #1e3a8a;}
 #hthoKeyBtn:disabled{opacity:.5;cursor:not-allowed;transform:none;box-shadow:4px 4px 0px #1e3a8a;}
 .hthoKeyMsg{min-height:24px;margin-top:15px;font-size:1.2rem;font-weight:400;color:#ff3b3b;transition:all 0.3s;text-align:center;}
@@ -186,7 +186,7 @@
   color:#fff;background:#22c55e;
   border:2px solid #166534;border-radius:0;
   text-decoration:none;font-size:1.3rem;font-weight:700;
-  font-family:'VT323', monospace;
+  font-family:system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
   box-shadow:3px 3px 0px #166534;
   transition:all 0.1s;
   cursor:pointer;
@@ -723,6 +723,7 @@ document.getElementById('userLabel').textContent = '👤 ' + (sessionStorage.get
 
     // ================== PiP (CỬA SỔ NỔI) ==================
     var pipState = { table: '--', phien: '--', huong: null, conf: 0, pattern: '', win: 0, lose: 0, tie: 0 };
+    var PIP_FONT = 'system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif';
     var pipCanvas = null, pipCtx = null, pipVideo = null, pipAudioCtx = null, pipTimer = null;
     const pipBtnEl = document.getElementById('pipBtn');
 
@@ -737,7 +738,7 @@ document.getElementById('userLabel').textContent = '👤 ' + (sessionStorage.get
         c.strokeStyle = mau; c.lineWidth = 6; c.strokeRect(3, 3, W - 6, H - 6);
 
         c.textBaseline = 'alphabetic';
-        c.font = 'bold 26px VT323, monospace';
+        c.font = 'bold 26px ' + PIP_FONT;
         c.fillStyle = '#00e5ff';
         c.fillText('BÀN ' + pipState.table, 18, 38);
         c.fillStyle = '#ffb44d';
@@ -746,11 +747,11 @@ document.getElementById('userLabel').textContent = '👤 ' + (sessionStorage.get
         c.textAlign = 'left';
 
         c.fillStyle = mau;
-        c.font = 'bold 84px VT323, monospace';
+        c.font = 'bold 76px ' + PIP_FONT;
         c.fillText(!pipState.huong ? '...' : (laPlayer ? 'CON' : 'CÁI'), 18, 125);
 
         c.textAlign = 'right';
-        c.font = 'bold 64px VT323, monospace';
+        c.font = 'bold 56px ' + PIP_FONT;
         c.fillText(pipState.huong ? pipState.conf + '%' : '--%', W - 18, 125);
         c.textAlign = 'left';
 
@@ -758,11 +759,11 @@ document.getElementById('userLabel').textContent = '👤 ' + (sessionStorage.get
         c.fillStyle = 'rgba(255,255,255,0.12)'; c.fillRect(18, 140, W - 36, 14);
         c.fillStyle = mau; c.fillRect(18, 140, (W - 36) * (pipState.conf / 100), 14);
 
-        c.font = '22px VT323, monospace';
+        c.font = '22px ' + PIP_FONT;
         c.fillStyle = 'rgba(255,255,255,0.7)';
         c.fillText(pipState.pattern || 'Đang phân tích...', 18, 182);
 
-        c.font = 'bold 22px VT323, monospace';
+        c.font = 'bold 22px ' + PIP_FONT;
         c.fillStyle = '#4ade80'; c.fillText('W ' + pipState.win, 18, 218);
         c.fillStyle = '#f87171'; c.fillText('L ' + pipState.lose, 100, 218);
         c.fillStyle = '#6bffa0'; c.fillText('H ' + pipState.tie, 182, 218);
