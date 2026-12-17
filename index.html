@@ -316,144 +316,6 @@ document.getElementById('userLabel').textContent = '👤 ' + (sessionStorage.get
 </div>
 
 <script>
-    const WEIGHT_CONFIG = {
-        STREAK_FOLLOW_MIN: 4,
-        STREAK_BREAK_EQ: 3,
-        ALT_1_1_MIN: 7,
-        PATTERN_2_2_MIN: 4,
-        BIAS_THRESHOLD: 0.65,
-        MIN_DATA_FOR_AI: 10,
-    };
-
-    function phanTichMPDE(lichSuBP) {
-        const len = lichSuBP.length;
-        if (len < 4) {
-            return { 
-                predict: len > 0 ? (lichSuBP[len-1] === 'BANKER' ? 'PLAYER' : 'BANKER') : 'BANKER',
-                confidence: 50, 
-                pattern: 'Chưa đủ dữ liệu',
-                weights: {}
-            };
-        }
-
-        const window50 = lichSuBP.slice(-50);
-        const window20 = lichSuBP.slice(-20);
-        const window8 = lichSuBP.slice(-8);
-        const lastResult = window50[window50.length - 1];
-
-        let streak = 1;
-        for (let i = window50.length - 2; i >= 0; i--) {
-            if (window50[i] === lastResult) streak++;
-            else break;
-        }
-
-        if (streak >= WEIGHT_CONFIG.STREAK_FOLLOW_MIN) {
-            const conf = Math.min(95, 70 + (streak * 4));
-            return {
-                predict: lastResult === 'BANKER' ? 'BANKER' : 'PLAYER',
-                confidence: conf,
-                pattern: 'Bệt ' + (lastResult === 'BANKER' ? 'CÁI' : 'CON') + ' (' + streak + ')',
-                weights: { streak_follow: streak }
-            };
-        }
-
-        if (streak === WEIGHT_CONFIG.STREAK_BREAK_EQ) {
-            return {
-                predict: lastResult === 'BANKER' ? 'PLAYER' : 'BANKER',
-                confidence: 75,
-                pattern: 'Bẻ Bệt (' + streak + ')',
-                weights: { streak_break: 3 }
-            };
-        }
-
-        let soLanDoi = 0;
-        for (let i = 1; i < window8.length; i++) {
-            if (window8[i] !== window8[i-1]) soLanDoi++;
-        }
-        if (window8.length >= 6 && soLanDoi >= WEIGHT_CONFIG.ALT_1_1_MIN) {
-            return {
-                predict: lastResult === 'BANKER' ? 'PLAYER' : 'BANKER',
-                confidence: 85,
-                pattern: 'Cầu 1-1',
-                weights: { alt_1_1: soLanDoi }
-            };
-        }
-
-        if (window8.length >= 8) {
-            const pattern = window8.map(x => x === 'BANKER' ? 'B' : 'P').join('');
-            const is2_2 = /^(BBPP|PPBB)+(B|P)?$/.test(pattern) || /^((BB|PP)(BB|PP)+)/.test(pattern);
-            if (is2_2) {
-                const expectedNext = pattern.slice(-2) === 'BB' ? 'PP' : 'BB';
-                return {
-                    predict: expectedNext[0] === 'B' ? 'BANKER' : 'PLAYER',
-                    confidence: 75,
-                    pattern: 'Cầu 2-2',
-                    weights: { pattern_2_2: 1 }
-                };
-            }
-        }
-
-        const soB20 = window20.filter(x => x === 'BANKER').length;
-        const tyLeB20 = soB20 / window20.length;
-        if (tyLeB20 >= WEIGHT_CONFIG.BIAS_THRESHOLD) {
-            return {
-                predict: 'BANKER',
-                confidence: 65,
-                pattern: 'Nghiêng CÁI (' + Math.round(tyLeB20 * 100) + '%)',
-                weights: { bias: tyLeB20 }
-            };
-        }
-        if (tyLeB20 <= 1 - WEIGHT_CONFIG.BIAS_THRESHOLD) {
-            return {
-                predict: 'PLAYER',
-                confidence: 65,
-                pattern: 'Nghiêng CON (' + Math.round((1 - tyLeB20) * 100) + '%)',
-                weights: { bias: 1 - tyLeB20 }
-            };
-        }
-
-        if (window8.length >= 6) {
-            const pattern3 = window8.map(x => x === 'BANKER' ? 'B' : 'P').join('');
-            if (/^(BBBPPP|PPPBBB)+(B|P){0,3}$/.test(pattern3)) {
-                const last3 = pattern3.slice(-3);
-                const expectedNext = last3 === 'BBB' ? 'P' : 'B';
-                return {
-                    predict: expectedNext === 'B' ? 'BANKER' : 'PLAYER',
-                    confidence: 72,
-                    pattern: 'Cầu 3-3',
-                    weights: { pattern_3_3: 1 }
-                };
-            }
-        }
-
-        const window5 = lichSuBP.slice(-5);
-        const soB5 = window5.filter(x => x === 'BANKER').length;
-        const soP5 = window5.length - soB5;
-        if (soB5 > soP5 + 1) {
-            return {
-                predict: 'BANKER',
-                confidence: 58,
-                pattern: 'Theo đà CÁI',
-                weights: { momentum: soB5 }
-            };
-        }
-        if (soP5 > soB5 + 1) {
-            return {
-                predict: 'PLAYER',
-                confidence: 58,
-                pattern: 'Theo đà CON',
-                weights: { momentum: soP5 }
-            };
-        }
-
-        return {
-            predict: lastResult === 'BANKER' ? 'BANKER' : 'PLAYER',
-            confidence: 52,
-            pattern: 'Cầu nhiễu (không rõ)',
-            weights: {}
-        };
-    }
-
     const themeToggleBtn = document.getElementById('themeToggleBtn');
     const THEME_KEY = 'htho_bcr_theme';
     function applyTheme(isLight) {
@@ -760,8 +622,22 @@ document.getElementById('userLabel').textContent = '👤 ' + (sessionStorage.get
             const controller = new AbortController();
             const timeoutId = setTimeout(() => controller.abort(), 15000);
 
-            const res = await fetch(API_URL, { signal: controller.signal });
+            const savedKey = localStorage.getItem('htho_fly88_key_v1') || '';
+            const devId = localStorage.getItem('htho_fly88_device_id_v1') || '';
+            const res = await fetch(API_URL, {
+                signal: controller.signal,
+                headers: { 'x-htho-key': savedKey, 'x-htho-device': devId }
+            });
             clearTimeout(timeoutId);
+
+            if (res.status === 401 || res.status === 429) {
+                // Server từ chối: key sai / hết hạn / bị thu hồi
+                if (res.status === 401 && window.__HTHO_KEY_AUTH__ && window.__HTHO_KEY_AUTH__() && window.__HTHO_LOCK__) {
+                    window.__HTHO_LOCK__('KEY đã hết hạn hoặc bị thu hồi.');
+                }
+                tlsEmptyMsgEl.textContent = res.status === 429 ? 'Thử sai quá nhiều lần, đợi vài phút rồi thử lại.' : 'Cần KEY hợp lệ để xem dữ liệu...';
+                return;
+            }
 
             if (!res.ok) throw new Error('HTTP ' + res.status);
             const json = await res.json();
@@ -772,7 +648,10 @@ document.getElementById('userLabel').textContent = '👤 ' + (sessionStorage.get
                 json.result.forEach(item => {
                     if (!item || item.table == null) return;
                     allData[String(item.table)] = {
-                        ket_qua: String(item.history || '').replace(/[^PBT]/g, '')
+                        ket_qua: String(item.history || '').replace(/[^PBT]/g, ''),
+                        predict: item.predict,
+                        confidence: item.confidence,
+                        pattern: item.pattern
                     };
                 });
             } else {
@@ -795,6 +674,7 @@ document.getElementById('userLabel').textContent = '👤 ' + (sessionStorage.get
 
     function xuLyDuLieuBan() {
         const tableData = allData[currentTable]; if (!tableData) return;
+        if (!tableData.predict) return; // chưa có dự đoán từ server
         const ketQuaStr = tableData.ket_qua || '';
         const arrDayDu = xuLyChuoiKetQua(ketQuaStr);
         if (arrDayDu.length <= lastLength) return;
@@ -819,7 +699,11 @@ document.getElementById('userLabel').textContent = '👤 ' + (sessionStorage.get
         statusTextEl.textContent = 'Đã ra kết quả';
         veBeadRoad(roadRowEl, lichSuDayDu);
 
-        const phanTich = phanTichMPDE(lichSuBP);
+        const phanTich = {
+            predict: tableData.predict === 'P' ? 'PLAYER' : 'BANKER',
+            confidence: Number(tableData.confidence) || 50,
+            pattern: tableData.pattern || ''
+        };
         window._confidenceHienTai = phanTich.confidence;
         capNhatVongTron(phanTich.predict, phanTich.pattern + ' · ' + phanTich.confidence + '%', phanTich.confidence);
         huongDuDoan = phanTich.predict;
@@ -1166,6 +1050,7 @@ document.getElementById('userLabel').textContent = '👤 ' + (sessionStorage.get
   setInterval(checkAssignedKey, 3000);
 
   window.__HTHO_KEY_AUTH__ = function(){ return gate.style.display === 'none' && !!currentKey; };
+  window.__HTHO_LOCK__ = lock;
 })();
 </script>
 </body>
