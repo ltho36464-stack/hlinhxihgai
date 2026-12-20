@@ -120,9 +120,13 @@
         .status-pattern { font-size: 1.3rem; font-weight: 700; color: #00e5ff; }
         .status-conf { font-size: 1rem; font-weight: 600; color: rgba(255,255,255,0.6); margin-top: 2px; }
         body.light-theme .status-conf { color: rgba(0,0,0,0.6); }
-        .tie-estimate { margin-top: 10px; font-size: 0.95rem; color: #6bffa0; text-align: center; }
-        .tie-estimate .tie-note { display: block; font-size: 0.78rem; color: rgba(255,255,255,0.45); margin-top: 2px; }
+        .tie-estimate { margin-top: 10px; font-size: 0.85rem; color: rgba(255,255,255,0.35); text-align: center; display: none; }
+        .tie-estimate.active { display: block; font-size: 1.05rem; color: #6bffa0; font-weight: 700; animation: bubblePulse 1s ease-in-out infinite; }
+        .tie-estimate .tie-note { display: block; font-size: 0.75rem; color: rgba(255,255,255,0.45); margin-top: 2px; font-weight: 400; animation: none; }
         body.light-theme .tie-estimate .tie-note { color: rgba(0,0,0,0.45); }
+
+        .tie-toast { position: fixed; top: 60px; left: 50%; transform: translateX(-50%); z-index: 100000; background: #166534; color: #fff; border: 2px solid #22c55e; padding: 10px 16px; font-size: 0.95rem; font-weight: 700; text-align: center; max-width: 92vw; box-shadow: 4px 4px 0 rgba(0,0,0,0.4); display: none; }
+        .tie-toast.show { display: block; animation: chatPop 0.18s ease; }
 
         .wl-row { display: flex; gap: 8px; margin-bottom: 20px; width: 100%; max-width: 320px;}
         .wl-item { flex: 1; font-size: 1rem; font-weight: 700; padding: 10px 0; border-radius: 0; text-align: center; border: 2px solid transparent; position: relative; overflow: hidden; transition: transform 0.1s ease-out; cursor: pointer; }
@@ -255,6 +259,8 @@ document.getElementById('userLabel').textContent = '👤 ' + (sessionStorage.get
     <span class="fab-label" id="fabLabel">CHỜ</span>
 </div>
 
+<div class="tie-toast" id="tieToast"></div>
+
 <div class="predict-bubble" id="predictBubble">
     <span class="predict-bubble-dot"></span>
     <span id="predictBubbleText">Đang phân tích...</span>
@@ -296,8 +302,8 @@ document.getElementById('userLabel').textContent = '👤 ' + (sessionStorage.get
                 <div class="status-pattern" id="statusText">Đang phân tích...</div>
                 <div class="status-conf" id="statusLineInside"></div>
                 <div class="tie-estimate" id="tieEstimate">
-                    🤝 Khả năng HÒA (ước tính): --%
-                    <span class="tie-note">Hòa gần như ngẫu nhiên, đây không phải dự đoán chắc trúng</span>
+                    🤝 TÍN HIỆU HÒA: --%
+                    <span class="tie-note">Hòa gần như ngẫu nhiên, đây là ước tính chứ không chắc trúng</span>
                 </div>
             </div>
         </div>
@@ -405,6 +411,9 @@ document.getElementById('userLabel').textContent = '👤 ' + (sessionStorage.get
     document.body.addEventListener('pointerdown', e => taoTiaLuaToanManHinh(e.clientX, e.clientY));
 
     const API_URL = 'https://bcr-qlsb.onrender.com/api/analyze';
+    const TIE_ALERT_THRESHOLD = 15; // % — dưới mức này coi như chưa đủ tín hiệu, không báo
+    const tieAlertState = {};       // table -> đang trên ngưỡng hay không, để chỉ báo khi MỚI vượt
+    let tieToastTimer = null;
     const SO_O_ROAD = 16;
     const CIRCUMFERENCE = 2 * Math.PI * 92;
 
@@ -468,6 +477,18 @@ document.getElementById('userLabel').textContent = '👤 ' + (sessionStorage.get
         predictBubbleEl.style.left = Math.max(4, rect.left - 40) + 'px';
         predictBubbleEl.style.right = 'auto';
     }
+    function hienCanhBaoHoa(danhSach) {
+        const toast = document.getElementById('tieToast');
+        if (!toast) return;
+        const text = danhSach.slice(0, 3)
+            .map(x => `Bàn ${x.table}: ${x.pct}%`)
+            .join(' · ');
+        toast.textContent = '🤝 ĐỦ TÍN HIỆU HÒA — ' + text;
+        toast.classList.add('show');
+        clearTimeout(tieToastTimer);
+        tieToastTimer = setTimeout(() => toast.classList.remove('show'), 9000);
+    }
+
     function hienBongBongDuDoan(soVan, huong, phanTram) {
         const laPlayer = huong === 'PLAYER';
         predictBubbleEl.classList.remove('banker', 'player');
@@ -616,7 +637,7 @@ document.getElementById('userLabel').textContent = '👤 ' + (sessionStorage.get
         lichSuDuDoanHienThi = localData.history || [];
         pipState.table = currentTable; pipState.phien = '--'; pipState.huong = null; pipState.conf = 0; pipState.pattern = ''; pipState.tiePct = null;
         const tieElReset = document.getElementById('tieEstimate');
-        if (tieElReset) tieElReset.childNodes[0].nodeValue = '🤝 Khả năng HÒA (ước tính): --%';
+        if (tieElReset) { tieElReset.classList.remove('active'); tieElReset.childNodes[0].nodeValue = '🤝 TÍN HIỆU HÒA: --%'; }
         capNhatWinLose(); veLichSu(); capNhatVongTron(null, '', 0);
         chuanBiPiP();
         statusTextEl.textContent = 'Đang phân tích...';
@@ -672,6 +693,17 @@ document.getElementById('userLabel').textContent = '👤 ' + (sessionStorage.get
             if (document.getElementById('tableListScreen').style.display !== 'none') veDanhSachBan();
             if (currentTable && allData[currentTable]) xuLyDuLieuBan();
 
+            // Quét toàn bộ các bàn, chỉ báo khi bàn nào MỚI vượt ngưỡng tín hiệu hòa
+            const banMoiVuotNguong = [];
+            json.result.forEach(item => {
+                const pct = Number(item.tie_confidence);
+                const dangTren = pct >= TIE_ALERT_THRESHOLD;
+                const truocDoTren = !!tieAlertState[item.table];
+                if (dangTren && !truocDoTren) banMoiVuotNguong.push({ table: item.table, pct });
+                tieAlertState[item.table] = dangTren;
+            });
+            if (banMoiVuotNguong.length > 0) hienCanhBaoHoa(banMoiVuotNguong);
+
         } catch (err) {
             apiFailedCount++;
             tlsEmptyMsgEl.textContent = `⚠️ Lỗi kết nối API (Lần ${apiFailedCount}): ${err.message}. Đang thử lại...`;
@@ -718,8 +750,14 @@ document.getElementById('userLabel').textContent = '👤 ' + (sessionStorage.get
 
         const tieEl = document.getElementById('tieEstimate');
         if (tieEl) {
-            const tiePct = tableData.tie_confidence;
-            tieEl.childNodes[0].nodeValue = '🤝 Khả năng HÒA (ước tính): ' + (tiePct != null ? tiePct + '%' : '--%');
+            const tiePct = Number(tableData.tie_confidence);
+            if (tiePct >= TIE_ALERT_THRESHOLD) {
+                tieEl.classList.add('active');
+                tieEl.childNodes[0].nodeValue = '🤝 TÍN HIỆU HÒA: ' + tiePct + '%';
+            } else {
+                tieEl.classList.remove('active');
+                tieEl.childNodes[0].nodeValue = '🤝 TÍN HIỆU HÒA: --%';
+            }
         }
         pipState.tiePct = tableData.tie_confidence;
         window._confidenceHienTai = phanTich.confidence;
@@ -781,9 +819,11 @@ document.getElementById('userLabel').textContent = '👤 ' + (sessionStorage.get
         c.fillStyle = 'rgba(255,255,255,0.7)';
         c.fillText(pipState.pattern || 'Đang phân tích...', 18, 182);
 
-        c.font = 'bold 20px ' + PIP_FONT;
-        c.fillStyle = '#6bffa0';
-        c.fillText('Hòa (ước tính): ' + (pipState.tiePct != null ? pipState.tiePct + '%' : '--%'), 18, 212);
+        const tiePctNum = Number(pipState.tiePct);
+        const duNguongHoa = tiePctNum >= TIE_ALERT_THRESHOLD;
+        c.font = (duNguongHoa ? 'bold 20px ' : '16px ') + PIP_FONT;
+        c.fillStyle = duNguongHoa ? '#6bffa0' : 'rgba(255,255,255,0.35)';
+        c.fillText(duNguongHoa ? ('🤝 TÍN HIỆU HÒA: ' + tiePctNum + '%') : 'Hòa: chưa đủ tín hiệu', 18, 212);
 
         c.font = 'bold 22px ' + PIP_FONT;
         c.fillStyle = '#4ade80'; c.fillText('W ' + pipState.win, 18, 240);
