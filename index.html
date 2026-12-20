@@ -120,6 +120,9 @@
         .status-pattern { font-size: 1.3rem; font-weight: 700; color: #00e5ff; }
         .status-conf { font-size: 1rem; font-weight: 600; color: rgba(255,255,255,0.6); margin-top: 2px; }
         body.light-theme .status-conf { color: rgba(0,0,0,0.6); }
+        .tie-estimate { margin-top: 10px; font-size: 0.95rem; color: #6bffa0; text-align: center; }
+        .tie-estimate .tie-note { display: block; font-size: 0.78rem; color: rgba(255,255,255,0.45); margin-top: 2px; }
+        body.light-theme .tie-estimate .tie-note { color: rgba(0,0,0,0.45); }
 
         .wl-row { display: flex; gap: 8px; margin-bottom: 20px; width: 100%; max-width: 320px;}
         .wl-item { flex: 1; font-size: 1rem; font-weight: 700; padding: 10px 0; border-radius: 0; text-align: center; border: 2px solid transparent; position: relative; overflow: hidden; transition: transform 0.1s ease-out; cursor: pointer; }
@@ -292,6 +295,10 @@ document.getElementById('userLabel').textContent = '👤 ' + (sessionStorage.get
             <div class="status-info">
                 <div class="status-pattern" id="statusText">Đang phân tích...</div>
                 <div class="status-conf" id="statusLineInside"></div>
+                <div class="tie-estimate" id="tieEstimate">
+                    🤝 Khả năng HÒA (ước tính): --%
+                    <span class="tie-note">Hòa gần như ngẫu nhiên, đây không phải dự đoán chắc trúng</span>
+                </div>
             </div>
         </div>
 
@@ -607,7 +614,9 @@ document.getElementById('userLabel').textContent = '👤 ' + (sessionStorage.get
         const localData = getLocalData(currentTable);
         soWin = localData.win || 0; soLose = localData.lose || 0; soTie = localData.tie || 0;
         lichSuDuDoanHienThi = localData.history || [];
-        pipState.table = currentTable; pipState.phien = '--'; pipState.huong = null; pipState.conf = 0; pipState.pattern = '';
+        pipState.table = currentTable; pipState.phien = '--'; pipState.huong = null; pipState.conf = 0; pipState.pattern = ''; pipState.tiePct = null;
+        const tieElReset = document.getElementById('tieEstimate');
+        if (tieElReset) tieElReset.childNodes[0].nodeValue = '🤝 Khả năng HÒA (ước tính): --%';
         capNhatWinLose(); veLichSu(); capNhatVongTron(null, '', 0);
         chuanBiPiP();
         statusTextEl.textContent = 'Đang phân tích...';
@@ -651,7 +660,9 @@ document.getElementById('userLabel').textContent = '👤 ' + (sessionStorage.get
                         ket_qua: String(item.history || '').replace(/[^PBT]/g, ''),
                         predict: item.predict,
                         confidence: item.confidence,
-                        pattern: item.pattern
+                        pattern: item.pattern,
+                        tie_confidence: item.tie_confidence,
+                        tie_gap: item.tie_gap
                     };
                 });
             } else {
@@ -704,6 +715,13 @@ document.getElementById('userLabel').textContent = '👤 ' + (sessionStorage.get
             confidence: Number(tableData.confidence) || 50,
             pattern: tableData.pattern || ''
         };
+
+        const tieEl = document.getElementById('tieEstimate');
+        if (tieEl) {
+            const tiePct = tableData.tie_confidence;
+            tieEl.childNodes[0].nodeValue = '🤝 Khả năng HÒA (ước tính): ' + (tiePct != null ? tiePct + '%' : '--%');
+        }
+        pipState.tiePct = tableData.tie_confidence;
         window._confidenceHienTai = phanTich.confidence;
         capNhatVongTron(phanTich.predict, phanTich.pattern + ' · ' + phanTich.confidence + '%', phanTich.confidence);
         huongDuDoan = phanTich.predict;
@@ -722,7 +740,7 @@ document.getElementById('userLabel').textContent = '👤 ' + (sessionStorage.get
     }
 
     // ================== PiP (CỬA SỔ NỔI) ==================
-    var pipState = { table: '--', phien: '--', huong: null, conf: 0, pattern: '', win: 0, lose: 0, tie: 0 };
+    var pipState = { table: '--', phien: '--', huong: null, conf: 0, pattern: '', win: 0, lose: 0, tie: 0, tiePct: null };
     var PIP_FONT = 'system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif';
     var pipCanvas = null, pipCtx = null, pipVideo = null, pipAudioCtx = null, pipTimer = null;
     const pipBtnEl = document.getElementById('pipBtn');
@@ -763,16 +781,20 @@ document.getElementById('userLabel').textContent = '👤 ' + (sessionStorage.get
         c.fillStyle = 'rgba(255,255,255,0.7)';
         c.fillText(pipState.pattern || 'Đang phân tích...', 18, 182);
 
+        c.font = 'bold 20px ' + PIP_FONT;
+        c.fillStyle = '#6bffa0';
+        c.fillText('Hòa (ước tính): ' + (pipState.tiePct != null ? pipState.tiePct + '%' : '--%'), 18, 212);
+
         c.font = 'bold 22px ' + PIP_FONT;
-        c.fillStyle = '#4ade80'; c.fillText('W ' + pipState.win, 18, 218);
-        c.fillStyle = '#f87171'; c.fillText('L ' + pipState.lose, 100, 218);
-        c.fillStyle = '#6bffa0'; c.fillText('H ' + pipState.tie, 182, 218);
+        c.fillStyle = '#4ade80'; c.fillText('W ' + pipState.win, 18, 240);
+        c.fillStyle = '#f87171'; c.fillText('L ' + pipState.lose, 100, 240);
+        c.fillStyle = '#6bffa0'; c.fillText('H ' + pipState.tie, 182, 240);
     }
 
     function khoiTaoPiP() {
         if (pipVideo) return;
         pipCanvas = document.createElement('canvas');
-        pipCanvas.width = 360; pipCanvas.height = 240;
+        pipCanvas.width = 360; pipCanvas.height = 262;
         pipCtx = pipCanvas.getContext('2d');
         veKhungPiP();
 
