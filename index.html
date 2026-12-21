@@ -3,7 +3,7 @@
     ============================================================
     lehuuthoo BACCARAT - Cong cu du doan Baccarat (Banker/Player)
     Ban quyen: TELE @hlinh0
-    Thuat toan: Multi-Pattern Detection Engine (MPDE) v3
+    Thuat toan: Multi-Pattern Detection Engine (MPDE) v4 + Lót hòa
     ============================================================
 -->
 <html lang="vi">
@@ -120,6 +120,8 @@
         .status-pattern { font-size: 1.3rem; font-weight: 700; color: #00e5ff; }
         .status-conf { font-size: 1rem; font-weight: 600; color: rgba(255,255,255,0.6); margin-top: 2px; }
         body.light-theme .status-conf { color: rgba(0,0,0,0.6); }
+
+        /* LÓT HÒA */
         .tie-estimate { margin-top: 10px; font-size: 0.85rem; color: rgba(255,255,255,0.35); text-align: center; display: none; }
         .tie-estimate.active { display: block; font-size: 1.05rem; color: #6bffa0; font-weight: 700; animation: bubblePulse 1s ease-in-out infinite; }
         .tie-estimate .tie-note { display: block; font-size: 0.75rem; color: rgba(255,255,255,0.45); margin-top: 2px; font-weight: 400; animation: none; }
@@ -187,7 +189,6 @@
 #hthoKeyBtn:disabled{opacity:.5;cursor:not-allowed;transform:none;box-shadow:4px 4px 0px #1e3a8a;}
 .hthoKeyMsg{min-height:24px;margin-top:15px;font-size:1.2rem;font-weight:400;color:#ff3b3b;transition:all 0.3s;text-align:center;}
 
-/* NÚT NẠP TIỀN / MUA KEY */
 #hthoKeyContact{
   display:block;text-align:center;margin-top:20px;padding:12px;
   color:#fff;background:#22c55e;
@@ -235,7 +236,6 @@ document.getElementById('userLabel').textContent = '👤 ' + (sessionStorage.get
     <button id="hthoKeyBtn" type="button">XÁC MINH</button>
     <div id="hthoKeyMsg" class="hthoKeyMsg"></div>
 
-    <!-- NÚT NẠP TIỀN / MUA KEY -->
     <a id="hthoKeyContact" href="payment.html">💳 NẠP TIỀN / MUA KEY</a>
 
     <div id="hthoKeyBadge">Bảo vệ bởi HTHO SERVER</div>
@@ -301,6 +301,8 @@ document.getElementById('userLabel').textContent = '👤 ' + (sessionStorage.get
             <div class="status-info">
                 <div class="status-pattern" id="statusText">Đang phân tích...</div>
                 <div class="status-conf" id="statusLineInside"></div>
+
+                <!-- KHUNG LÓT HÒA -->
                 <div class="tie-estimate" id="tieEstimate">
                     🤝 TÍN HIỆU HÒA: --%
                     <span class="tie-note">Hòa gần như ngẫu nhiên, đây là ước tính chứ không chắc trúng</span>
@@ -412,7 +414,7 @@ document.getElementById('userLabel').textContent = '👤 ' + (sessionStorage.get
 
     const API_URL = 'https://bcr-qlsb.onrender.com/api/analyze';
     const TIE_ALERT_THRESHOLD = 15; // % — dưới mức này coi như chưa đủ tín hiệu, không báo
-    const tieAlertState = {};       // table -> đang trên ngưỡng hay không, để chỉ báo khi MỚI vượt
+    const tieAlertState = {};
     let tieToastTimer = null;
     const SO_O_ROAD = 16;
     const CIRCUMFERENCE = 2 * Math.PI * 92;
@@ -661,7 +663,6 @@ document.getElementById('userLabel').textContent = '👤 ' + (sessionStorage.get
             clearTimeout(timeoutId);
 
             if (res.status === 401 || res.status === 429) {
-                // Server từ chối: key sai / hết hạn / bị thu hồi
                 if (res.status === 401 && window.__HTHO_KEY_AUTH__ && window.__HTHO_KEY_AUTH__() && window.__HTHO_LOCK__) {
                     window.__HTHO_LOCK__('KEY đã hết hạn hoặc bị thu hồi.');
                 }
@@ -683,7 +684,11 @@ document.getElementById('userLabel').textContent = '👤 ' + (sessionStorage.get
                         confidence: item.confidence,
                         pattern: item.pattern,
                         tie_confidence: item.tie_confidence,
-                        tie_gap: item.tie_gap
+                        tie_gap: item.tie_gap,
+                        // THÊM TỪ MPDE v4
+                        tie_rate: item.tie_rate,
+                        tie_advice: item.tie_advice,
+                        tie_should_hedge: item.tie_should_hedge
                     };
                 });
             } else {
@@ -693,10 +698,11 @@ document.getElementById('userLabel').textContent = '👤 ' + (sessionStorage.get
             if (document.getElementById('tableListScreen').style.display !== 'none') veDanhSachBan();
             if (currentTable && allData[currentTable]) xuLyDuLieuBan();
 
-            // Quét toàn bộ các bàn, chỉ báo khi bàn nào MỚI vượt ngưỡng tín hiệu hòa
+            // Quét toàn bộ các bàn: báo khi MỚI vượt ngưỡng tín hiệu hòa
+            // Ưu tiên tie_rate (v4), nếu server cũ thì dùng tie_confidence
             const banMoiVuotNguong = [];
             json.result.forEach(item => {
-                const pct = Number(item.tie_confidence);
+                const pct = Number(item.tie_rate != null ? item.tie_rate : item.tie_confidence);
                 const dangTren = pct >= TIE_ALERT_THRESHOLD;
                 const truocDoTren = !!tieAlertState[item.table];
                 if (dangTren && !truocDoTren) banMoiVuotNguong.push({ table: item.table, pct });
@@ -717,7 +723,7 @@ document.getElementById('userLabel').textContent = '👤 ' + (sessionStorage.get
 
     function xuLyDuLieuBan() {
         const tableData = allData[currentTable]; if (!tableData) return;
-        if (!tableData.predict) return; // chưa có dự đoán từ server
+        if (!tableData.predict) return;
         const ketQuaStr = tableData.ket_qua || '';
         const arrDayDu = xuLyChuoiKetQua(ketQuaStr);
         if (arrDayDu.length <= lastLength) return;
@@ -748,18 +754,28 @@ document.getElementById('userLabel').textContent = '👤 ' + (sessionStorage.get
             pattern: tableData.pattern || ''
         };
 
+        // ====== CẬP NHẬT LÓT HÒA ======
         const tieEl = document.getElementById('tieEstimate');
         if (tieEl) {
-            const tiePct = Number(tableData.tie_confidence);
+            // Ưu tiên tie_rate từ server v4; nếu không có dùng tie_confidence cũ
+            const tiePct = Number(tableData.tie_rate != null ? tableData.tie_rate : tableData.tie_confidence);
             if (tiePct >= TIE_ALERT_THRESHOLD) {
                 tieEl.classList.add('active');
                 tieEl.childNodes[0].nodeValue = '🤝 TÍN HIỆU HÒA: ' + tiePct + '%';
+                // cập nhật note nếu có tie_advice
+                if (tableData.tie_advice) {
+                    const noteEl = tieEl.querySelector('.tie-note');
+                    if (noteEl) noteEl.textContent = tableData.tie_advice;
+                }
             } else {
                 tieEl.classList.remove('active');
                 tieEl.childNodes[0].nodeValue = '🤝 TÍN HIỆU HÒA: --%';
+                const noteEl = tieEl.querySelector('.tie-note');
+                if (noteEl && tableData.tie_advice) noteEl.textContent = tableData.tie_advice;
             }
         }
-        pipState.tiePct = tableData.tie_confidence;
+        pipState.tiePct = tableData.tie_rate != null ? tableData.tie_rate : tableData.tie_confidence;
+
         window._confidenceHienTai = phanTich.confidence;
         capNhatVongTron(phanTich.predict, phanTich.pattern + ' · ' + phanTich.confidence + '%', phanTich.confidence);
         huongDuDoan = phanTich.predict;
@@ -767,7 +783,6 @@ document.getElementById('userLabel').textContent = '👤 ' + (sessionStorage.get
         hienBongBongDuDoan(lichSuDayDu.length + 1, huongDuDoan, phanTich.confidence);
         statusLineEl.textContent = 'Ván #' + (arrDayDu.length + 1) + ' (kế tiếp)';
 
-        // Cập nhật cửa sổ nổi PiP
         pipState.table = currentTable;
         pipState.phien = arrDayDu.length + 1;
         pipState.huong = phanTich.predict;
@@ -811,7 +826,6 @@ document.getElementById('userLabel').textContent = '👤 ' + (sessionStorage.get
         c.fillText(pipState.huong ? pipState.conf + '%' : '--%', W - 18, 125);
         c.textAlign = 'left';
 
-        // Thanh tỉ lệ
         c.fillStyle = 'rgba(255,255,255,0.12)'; c.fillRect(18, 140, W - 36, 14);
         c.fillStyle = mau; c.fillRect(18, 140, (W - 36) * (pipState.conf / 100), 14);
 
@@ -840,7 +854,6 @@ document.getElementById('userLabel').textContent = '👤 ' + (sessionStorage.get
 
         const stream = pipCanvas.captureStream(15);
 
-        // Âm thanh gần như im lặng để iOS ít treo trang khi ra màn hình chính
         try {
             const AC = window.AudioContext || window.webkitAudioContext;
             pipAudioCtx = new AC();
@@ -869,11 +882,9 @@ document.getElementById('userLabel').textContent = '👤 ' + (sessionStorage.get
             pipBtnEl.textContent = dangBat ? '🪟 TẮT PiP' : '🪟 PiP';
         });
 
-        // Vẽ lại đều đặn để khung hình luôn được cập nhật
         pipTimer = setInterval(veKhungPiP, 500);
     }
 
-    // Chạy sẵn video + âm thanh ngay lúc người dùng bấm chọn bàn (đang có thao tác chạm)
     function chuanBiPiP() {
         try {
             khoiTaoPiP();
@@ -885,7 +896,6 @@ document.getElementById('userLabel').textContent = '👤 ' + (sessionStorage.get
         chuanBiPiP(); document.removeEventListener('click', once);
     }, { once: true });
 
-    // KHÔNG dùng await trước khi gọi PiP, nếu không iOS sẽ báo "not triggered by a user activation"
     function batTatPiP() {
         try {
             chuanBiPiP();
