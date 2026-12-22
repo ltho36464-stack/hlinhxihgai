@@ -4,6 +4,7 @@
     lehuuthoo BACCARAT - Cong cu du doan Baccarat (Banker/Player)
     Ban quyen: TELE @hlinh0
     Thuat toan: Multi-Pattern Detection Engine (MPDE) v4 + Lót hòa
+    + Tích hợp API Render: https://toolll-bcr.onrender.com/analyze
     ============================================================
 -->
 <html lang="vi">
@@ -427,13 +428,35 @@ document.getElementById('userLabel').textContent = '👤 ' + (sessionStorage.get
     document.body.addEventListener('pointerdown', e => taoTiaLuaToanManHinh(e.clientX, e.clientY));
 
     const API_URL = 'https://bcr-qlsb.onrender.com/api/analyze';
+    const ANALYZE_API_URL = 'https://toolll-bcr.onrender.com/analyze';
 
     // ============================================================
-    // TIÊU CHÍ ĐỦ TÍN HIỆU HÒA (CHUẨN)
-    // - tie_rate >= 15% (trong 20 ván gần nhất)
-    // - VÀ số ván Hòa trong 20 ván gần nhất >= 3 (để tránh 1-2 ván hòa ngẫu nhiên)
-    // - HOẶC server MPDE v4 trả về tie_should_hedge === true
+    // GỌI API PHÂN TÍCH TRÊN RENDER (toolll-bcr.onrender.com)
+    // Không dùng file 10.txt, chỉ truyền chuỗi B/P/T
     // ============================================================
+    async function phanTichQuaRender(seq) {
+        if (!seq) return null;
+        try {
+            const controller = new AbortController();
+            const timeoutId = setTimeout(() => controller.abort(), 60000);
+            const res = await fetch(`${ANALYZE_API_URL}?seq=${encodeURIComponent(seq)}`, {
+                method: 'GET',
+                signal: controller.signal
+            });
+            clearTimeout(timeoutId);
+            if (!res.ok) throw new Error('HTTP ' + res.status);
+            return await res.json();
+        } catch (e) {
+            console.warn('[Analyze Render] Lỗi:', e);
+            return null;
+        }
+    }
+
+    // Ping giữ API Render thức (gói free ngủ sau 15 phút)
+    setInterval(() => {
+        fetch('https://toolll-bcr.onrender.com/').catch(() => {});
+    }, 600000);
+
     const TIE_MIN_PCT = 15;
     const TIE_MIN_COUNT = 3;
 
@@ -648,7 +671,6 @@ document.getElementById('userLabel').textContent = '👤 ' + (sessionStorage.get
         soWin = localData.win || 0; soLose = localData.lose || 0; soTie = localData.tie || 0;
         lichSuDuDoanHienThi = localData.history || [];
         pipState.table = currentTable; pipState.phien = '--'; pipState.huong = null; pipState.conf = 0; pipState.pattern = ''; pipState.tiePct = null;
-        // Ẩn khung lót hòa khi đổi bàn
         const tieElReset = document.getElementById('tieEstimate');
         if (tieElReset) { tieElReset.classList.remove('show'); tieElReset.innerHTML = ''; }
         capNhatWinLose(); veLichSu(); capNhatVongTron(null, '', 0);
@@ -719,17 +741,12 @@ document.getElementById('userLabel').textContent = '👤 ' + (sessionStorage.get
         }
     }
 
-    // Hàm kiểm tra bàn có đủ tín hiệu hòa chuẩn không
     function duTinHieuHoa(tableData, arrDayDu) {
-        // 1. Server MPDE v4 đã tính tie_should_hedge = true
         if (tableData.tie_should_hedge === true) return true;
-
-        // 2. Fallback: tự tính từ 20 ván gần nhất
         const recent20 = arrDayDu.slice(-20);
         const tieCount = recent20.filter(x => x === 'TIE').length;
         const tiePct = (tieCount / recent20.length) * 100;
         if (tiePct >= TIE_MIN_PCT && tieCount >= TIE_MIN_COUNT) return true;
-
         return false;
     }
 
@@ -766,7 +783,45 @@ document.getElementById('userLabel').textContent = '👤 ' + (sessionStorage.get
             pattern: tableData.pattern || ''
         };
 
-        // ====== CẬP NHẬT LÓT HÒA: CHỈ HIỆN KHI ĐỦ TÍN HIỆU CHUẨN ======
+        // ====== GỌI API RENDER ĐỂ PHÂN TÍCH CHUỖI B/P/T ======
+        phanTichQuaRender(ketQuaStr).then(kqRender => {
+            if (kqRender && !kqRender.loi) {
+                window._renderPrediction = kqRender;
+                console.log('[Render] Phân tích:', kqRender);
+
+                const renderDuDoan = kqRender.du_doan; // 'B' hoặc 'P'
+                const renderLyDo = kqRender.ly_do || '';
+
+                if (renderDuDoan === 'B' || renderDuDoan === 'P') {
+                    const huongMoi = renderDuDoan === 'P' ? 'PLAYER' : 'BANKER';
+                    const confMoi = Number(kqRender.confidence) || phanTich.confidence || 50;
+
+                    capNhatVongTron(huongMoi, renderLyDo + ' · ' + confMoi + '%', confMoi);
+                    huongDuDoan = huongMoi;
+                    duDoanChoIndex = lichSuBP.length;
+                    hienBongBongDuDoan(lichSuDayDu.length + 1, huongMoi, confMoi);
+
+                    pipState.huong = huongMoi;
+                    pipState.conf = confMoi;
+                    pipState.pattern = renderLyDo;
+                    pipState.phien = arrDayDu.length + 1;
+                    pipState.win = soWin; pipState.lose = soLose; pipState.tie = soTie;
+                    veKhungPiP();
+
+                    statusLineInsideEl.textContent = 'Render: ' + renderLyDo + ' (' + confMoi + '%)';
+                }
+            } else {
+                // Nếu Render lỗi/ngủ, vẫn dùng dự đoán từ API chính
+                window._confidenceHienTai = phanTich.confidence;
+                capNhatVongTron(phanTich.predict, phanTich.pattern + ' · ' + phanTich.confidence + '%', phanTich.confidence);
+                huongDuDoan = phanTich.predict;
+                duDoanChoIndex = lichSuBP.length;
+                hienBongBongDuDoan(lichSuDayDu.length + 1, huongDuDoan, phanTich.confidence);
+                statusLineEl.textContent = 'Ván #' + (arrDayDu.length + 1) + ' (kế tiếp)';
+            }
+        });
+
+        // ====== LÓT HÒA ======
         const tieEl = document.getElementById('tieEstimate');
         if (tieEl) {
             const tiePct = Number(tableData.tie_rate != null ? tableData.tie_rate : tableData.tie_confidence);
@@ -782,6 +837,7 @@ document.getElementById('userLabel').textContent = '👤 ' + (sessionStorage.get
         }
         pipState.tiePct = tableData.tie_rate != null ? tableData.tie_rate : tableData.tie_confidence;
 
+        // Cập nhật mặc định (sẽ bị ghi đè khi Render trả về)
         window._confidenceHienTai = phanTich.confidence;
         capNhatVongTron(phanTich.predict, phanTich.pattern + ' · ' + phanTich.confidence + '%', phanTich.confidence);
         huongDuDoan = phanTich.predict;
@@ -839,7 +895,6 @@ document.getElementById('userLabel').textContent = '👤 ' + (sessionStorage.get
         c.fillStyle = 'rgba(255,255,255,0.7)';
         c.fillText(pipState.pattern || 'Đang phân tích...', 18, 182);
 
-        // Trong PiP: chỉ hiện tín hiệu hòa nếu đủ chuẩn
         const tiePctNum = Number(pipState.tiePct);
         const duNguongHoa = tiePctNum >= TIE_MIN_PCT;
         if (duNguongHoa) {
