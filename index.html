@@ -3,8 +3,8 @@
     ============================================================
     lehuuthoo BACCARAT - Cong cu du doan Baccarat (Banker/Player)
     Ban quyen: TELE @hlinh0
-    Thuat toan: Multi-Pattern Detection Engine (MPDE) v4 + Lót hòa
-    + Tích hợp API Render: https://toolll-bcr.onrender.com/analyze
+    Thuat toan: Multi-Pattern Detection Engine (MPDE) v4 + Lot hoa
+    + Tich hop API Render: https://toolll-bcr.onrender.com/analyze
     ============================================================
 -->
 <html lang="vi">
@@ -122,7 +122,7 @@
         .status-conf { font-size: 1rem; font-weight: 600; color: rgba(255,255,255,0.6); margin-top: 2px; }
         body.light-theme .status-conf { color: rgba(0,0,0,0.6); }
 
-        /* KHUNG LÓT HÒA — CHỈ HIỆN KHI ĐỦ TÍN HIỆU CHUẨN */
+        /* KHUNG LOT HOA - CHI HIEN KHI DU TIN HIEU CHUAN */
         .tie-estimate {
             display: none;
             margin-top: 10px;
@@ -439,9 +439,12 @@ document.getElementById('userLabel').textContent = '👤 ' + (sessionStorage.get
         try {
             const controller = new AbortController();
             const timeoutId = setTimeout(() => controller.abort(), 60000);
+            const savedKey = localStorage.getItem('htho_fly88_key_v1') || '';
+            const devId = localStorage.getItem('htho_fly88_device_id_v1') || '';
             const res = await fetch(`${ANALYZE_API_URL}?seq=${encodeURIComponent(seq)}`, {
                 method: 'GET',
-                signal: controller.signal
+                signal: controller.signal,
+                headers: { 'x-htho-key': savedKey, 'x-htho-device': devId }
             });
             clearTimeout(timeoutId);
             if (!res.ok) throw new Error('HTTP ' + res.status);
@@ -456,9 +459,6 @@ document.getElementById('userLabel').textContent = '👤 ' + (sessionStorage.get
     setInterval(() => {
         fetch('https://toolll-bcr.onrender.com/').catch(() => {});
     }, 600000);
-
-    const TIE_MIN_PCT = 15;
-    const TIE_MIN_COUNT = 3;
 
     const SO_O_ROAD = 16;
     const CIRCUMFERENCE = 2 * Math.PI * 92;
@@ -670,7 +670,8 @@ document.getElementById('userLabel').textContent = '👤 ' + (sessionStorage.get
         const localData = getLocalData(currentTable);
         soWin = localData.win || 0; soLose = localData.lose || 0; soTie = localData.tie || 0;
         lichSuDuDoanHienThi = localData.history || [];
-        pipState.table = currentTable; pipState.phien = '--'; pipState.huong = null; pipState.conf = 0; pipState.pattern = ''; pipState.tiePct = null;
+        pipState.table = currentTable; pipState.phien = '--'; pipState.huong = null; pipState.conf = 0; pipState.pattern = '';
+        pipState.tieRate = null; pipState.tieShouldHedge = false;
         const tieElReset = document.getElementById('tieEstimate');
         if (tieElReset) { tieElReset.classList.remove('show'); tieElReset.innerHTML = ''; }
         capNhatWinLose(); veLichSu(); capNhatVongTron(null, '', 0);
@@ -716,11 +717,12 @@ document.getElementById('userLabel').textContent = '👤 ' + (sessionStorage.get
                         predict: item.predict,
                         confidence: item.confidence,
                         pattern: item.pattern,
+                        tie_rate: item.tie_rate,
                         tie_confidence: item.tie_confidence,
                         tie_gap: item.tie_gap,
-                        tie_rate: item.tie_rate,
-                        tie_advice: item.tie_advice,
-                        tie_should_hedge: item.tie_should_hedge
+                        tie_z: item.tie_z,
+                        tie_should_hedge: item.tie_should_hedge === true,
+                        tie_advice: item.tie_advice
                     };
                 });
             } else {
@@ -741,13 +743,24 @@ document.getElementById('userLabel').textContent = '👤 ' + (sessionStorage.get
         }
     }
 
-    function duTinHieuHoa(tableData, arrDayDu) {
-        if (tableData.tie_should_hedge === true) return true;
-        const recent20 = arrDayDu.slice(-20);
-        const tieCount = recent20.filter(x => x === 'TIE').length;
-        const tiePct = (tieCount / recent20.length) * 100;
-        if (tiePct >= TIE_MIN_PCT && tieCount >= TIE_MIN_COUNT) return true;
-        return false;
+    // DUY NHAT MOT HAM quyet dinh co du tin hieu Hoa hay khong - dung chung cho ca bang va PiP.
+    // Co tie_should_hedge do SERVER tinh bang kiem dinh z-score (xem server.js), khong phai nguong % tuy y.
+    function capNhatTinHieuHoa(tableData) {
+        const duTinHieu = tableData.tie_should_hedge === true;
+        pipState.tieRate = tableData.tie_rate;
+        pipState.tieShouldHedge = duTinHieu;
+
+        const tieEl = document.getElementById('tieEstimate');
+        if (!tieEl) return;
+        if (duTinHieu) {
+            const tiePct = Number(tableData.tie_rate);
+            const advice = tableData.tie_advice || 'Đủ tín hiệu Hòa — có thể cân nhắc lót nhỏ, không chắc trúng.';
+            tieEl.innerHTML = `🤝 TÍN HIỆU HÒA: ${isNaN(tiePct) ? '--' : tiePct.toFixed(1)}%<span class="tie-note">${advice}</span>`;
+            tieEl.classList.add('show');
+        } else {
+            tieEl.classList.remove('show');
+            tieEl.innerHTML = '';
+        }
     }
 
     function xuLyDuLieuBan() {
@@ -783,7 +796,10 @@ document.getElementById('userLabel').textContent = '👤 ' + (sessionStorage.get
             pattern: tableData.pattern || ''
         };
 
-        // ====== GỌI API RENDER ĐỂ PHÂN TÍCH CHUỖI B/P/T ======
+        // ====== TIN HIEU HOA - mot nguon duy nhat (server, z-score), dung chung cho bang + PiP ======
+        capNhatTinHieuHoa(tableData);
+
+        // ====== GOI API RENDER THU HAI DE PHAN TICH CHUOI B/P/T (neu dang bat) ======
         phanTichQuaRender(ketQuaStr).then(kqRender => {
             if (kqRender && !kqRender.loi) {
                 window._renderPrediction = kqRender;
@@ -821,22 +837,6 @@ document.getElementById('userLabel').textContent = '👤 ' + (sessionStorage.get
             }
         });
 
-        // ====== LÓT HÒA ======
-        const tieEl = document.getElementById('tieEstimate');
-        if (tieEl) {
-            const tiePct = Number(tableData.tie_rate != null ? tableData.tie_rate : tableData.tie_confidence);
-            const duTinHieu = duTinHieuHoa(tableData, arrDayDu);
-            if (duTinHieu) {
-                const advice = tableData.tie_advice || 'Đủ tín hiệu Hòa — nên lót nhỏ';
-                tieEl.innerHTML = `🤝 TÍN HIỆU HÒA: ${tiePct.toFixed(1)}%<span class="tie-note">${advice}</span>`;
-                tieEl.classList.add('show');
-            } else {
-                tieEl.classList.remove('show');
-                tieEl.innerHTML = '';
-            }
-        }
-        pipState.tiePct = tableData.tie_rate != null ? tableData.tie_rate : tableData.tie_confidence;
-
         // Cập nhật mặc định (sẽ bị ghi đè khi Render trả về)
         window._confidenceHienTai = phanTich.confidence;
         capNhatVongTron(phanTich.predict, phanTich.pattern + ' · ' + phanTich.confidence + '%', phanTich.confidence);
@@ -855,7 +855,7 @@ document.getElementById('userLabel').textContent = '👤 ' + (sessionStorage.get
     }
 
     // ================== PiP (CỬA SỔ NỔI) ==================
-    var pipState = { table: '--', phien: '--', huong: null, conf: 0, pattern: '', win: 0, lose: 0, tie: 0, tiePct: null };
+    var pipState = { table: '--', phien: '--', huong: null, conf: 0, pattern: '', win: 0, lose: 0, tie: 0, tieRate: null, tieShouldHedge: false };
     var PIP_FONT = 'system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif';
     var pipCanvas = null, pipCtx = null, pipVideo = null, pipAudioCtx = null, pipTimer = null;
     const pipBtnEl = document.getElementById('pipBtn');
@@ -895,12 +895,12 @@ document.getElementById('userLabel').textContent = '👤 ' + (sessionStorage.get
         c.fillStyle = 'rgba(255,255,255,0.7)';
         c.fillText(pipState.pattern || 'Đang phân tích...', 18, 182);
 
-        const tiePctNum = Number(pipState.tiePct);
-        const duNguongHoa = tiePctNum >= TIE_MIN_PCT;
-        if (duNguongHoa) {
+        // TIN HIEU HOA trong PiP - dung DUNG co tie_should_hedge tu server, giong het bang du doan
+        if (pipState.tieShouldHedge === true) {
+            const tr = Number(pipState.tieRate);
             c.font = 'bold 20px ' + PIP_FONT;
             c.fillStyle = '#6bffa0';
-            c.fillText('🤝 TÍN HIỆU HÒA: ' + tiePctNum + '%', 18, 212);
+            c.fillText('🤝 TÍN HIỆU HÒA: ' + (isNaN(tr) ? '--' : tr.toFixed(1)) + '%', 18, 212);
         }
 
         c.font = 'bold 22px ' + PIP_FONT;
